@@ -1,0 +1,12 @@
+{
+  "name": "pixel-arcade-hub",
+  "version": "1.0.0",
+  "description": "Pixel Ludo & Serpent's Keep 3D Multiplayer Hub",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js"
+  },
+  "engines": {
+    "node": ">=18.0.0"
+  }
+}

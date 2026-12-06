@@ -1,0 +1,810 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>SERPENT'S KEEP 3D — Dark Pixel Snake &amp; Steps</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    :root {
+      --bg-void: #06040c;
+      --glass-bg: rgba(16, 12, 28, 0.72);
+      --glass-border: rgba(255, 255, 255, 0.16);
+      --gold: #f5c851;
+      --venom: #38f28b;
+      --text-main: #f6f2e9;
+      --text-dim: #9e93bd;
+    }
+
+    * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: var(--bg-void); color: var(--text-main);
+      font-family: 'Silkscreen', 'Courier New', monospace;
+    }
+
+    #viewport3d { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1; touch-action: none; }
+
+    .glass-panel {
+      background: var(--glass-bg);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 2px solid var(--glass-border);
+      box-shadow: inset 0 2px 0 rgba(255,255,255,0.14), 0 8px 28px rgba(0,0,0,0.75);
+    }
+
+    .hud-top {
+      position: fixed; top: 10px; left: 10px; right: 10px; z-index: 10;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; padding: 8px 12px; pointer-events: auto;
+    }
+
+    .brand { display: flex; align-items: center; gap: 9px; }
+    .brand-icon {
+      width: 28px; height: 28px; display: grid; place-items: center;
+      background: linear-gradient(180deg, #27d97a, #0e6b3a);
+      border: 2px solid #a7ffce; font-size: 15px; box-shadow: 0 0 12px rgba(56,242,139,0.4);
+    }
+    .brand-title { font-family: 'Press Start 2P', monospace; font-size: clamp(10px, 2vw, 14px); color: #ffea8a; text-shadow: 2px 2px 0 #2b1400; }
+    .brand-sub { font-size: 10px; color: var(--text-dim); margin-top: 2px; }
+    .top-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+
+    .px-btn {
+      font-family: 'Silkscreen', monospace; font-weight: 700; font-size: 11px;
+      padding: 6px 10px; background: rgba(44,34,74,0.8); color: var(--text-main);
+      border: 2px solid rgba(180,165,230,0.38); box-shadow: inset 0 2px 0 rgba(255,255,255,0.18), 0 3px 0 #090612;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
+    }
+    .px-btn:hover:not(:disabled) { background: rgba(66,52,108,0.92); border-color: rgba(230,220,255,0.8); }
+    .px-btn:active:not(:disabled) { transform: translateY(2px); box-shadow: 0 1px 0 #090612; }
+    .px-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+    .px-btn.gold { background: linear-gradient(180deg, #ffd75e, #d48e15); color: #211000; border-color: #fff6be; }
+    .px-btn.cyan { background: linear-gradient(180deg, #38bdf8, #156eb8); color: #ffffff; border-color: #bae6fd; }
+
+    .hud-bottom {
+      position: fixed; bottom: 10px; left: 10px; right: 10px; z-index: 10;
+      display: flex; align-items: flex-end; justify-content: space-between; gap: 10px; pointer-events: none;
+    }
+
+    .roster-box {
+      padding: 8px 10px; pointer-events: auto;
+      display: flex; flex-direction: column; gap: 5px; min-width: 210px; max-width: 280px;
+    }
+
+    .p-card {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 5px 8px; background: rgba(28,21,48,0.65); border: 2px solid rgba(255,255,255,0.12); font-size: 11px;
+    }
+    .p-card.active { border-color: #ffea8a; background: rgba(60,44,96,0.85); box-shadow: 0 0 12px rgba(255,234,138,0.25); }
+    .p-card.off { opacity: 0.35; }
+    .p-left { display: flex; align-items: center; gap: 6px; min-width: 0; }
+    .p-dot { width: 10px; height: 10px; border: 1px solid #fff; flex-shrink: 0; }
+    .p-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 700; }
+    .p-tile { font-family: 'Press Start 2P', monospace; font-size: 9px; color: #ffea8a; flex-shrink: 0; }
+
+    .dice-dock { padding: 10px 12px; pointer-events: auto; display: flex; align-items: center; gap: 12px; max-width: 340px; }
+    canvas#diceCanvas { width: 64px; height: 64px; flex-shrink: 0; image-rendering: pixelated; cursor: pointer; }
+    .dice-right { display: flex; flex-direction: column; gap: 6px; min-width: 155px; }
+    .roll-btn { font-family: 'Press Start 2P', monospace; font-size: 11px; padding: 10px 12px; justify-content: center; }
+    .status-msg { font-size: 11px; line-height: 1.35; color: #a7f3d0; min-height: 28px; }
+
+    .event-toast {
+      position: fixed; top: 74px; left: 50%; transform: translateX(-50%); z-index: 15;
+      padding: 8px 16px; font-family: 'Press Start 2P', monospace; font-size: 11px; color: #fff;
+      background: rgba(18,10,30,0.88); border: 2px solid var(--venom);
+      box-shadow: 0 0 20px rgba(56,242,139,0.45); display: none; text-align: center; pointer-events: none;
+    }
+    .event-toast.show { display: block; }
+
+    @media (max-width: 680px) {
+      .hud-bottom { flex-direction: column; align-items: stretch; }
+      .roster-box { max-width: none; flex-direction: row; flex-wrap: wrap; }
+      .p-card { flex: 1 1 46%; }
+      .dice-dock { max-width: none; justify-content: space-between; }
+    }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(4,2,10,0.8); backdrop-filter: blur(6px);
+      display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box { width: 100%; max-width: 450px; background: rgba(18,13,34,0.94); border: 3px solid var(--gold); padding: 16px; }
+    .modal-title { font-family: 'Press Start 2P', monospace; font-size: 13px; color: #ffea8a; margin: 0 0 12px 0; }
+    .setup-grid { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+    .setup-row {
+      display: flex; align-items: center; justify-content: space-between;
+      padding: 7px 9px; background: rgba(34,26,58,0.72); border: 2px solid rgba(255,255,255,0.14); font-size: 12px;
+    }
+    .mode-pills { display: flex; gap: 4px; }
+    .mode-pill {
+      font-family: 'Silkscreen', monospace; font-size: 10px; font-weight: 700; padding: 4px 7px;
+      background: #120d20; color: var(--text-dim); border: 2px solid rgba(255,255,255,0.18); cursor: pointer;
+    }
+    .mode-pill.selected { background: #ffea8a; color: #1f1200; border-color: #ffffff; }
+    .px-field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 9px; }
+    .px-field label { font-size: 11px; color: var(--text-dim); }
+    .px-input {
+      width: 100%; padding: 7px 9px; background: rgba(10,7,18,0.9);
+      border: 2px solid rgba(255,255,255,0.22); color: #ffffff;
+      font-family: 'Silkscreen', monospace; font-size: 12px; outline: none;
+    }
+    .online-status { padding: 8px; background: rgba(10,7,18,0.8); border: 2px solid rgba(255,255,255,0.15); font-size: 11px; color: #a5f3fc; margin-top: 8px; min-height: 32px; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+  <div id="viewport3d"></div>
+
+  <header class="hud-top glass-panel">
+    <div class="brand">
+      <div class="brand-icon">🐍</div>
+      <div>
+        <div class="brand-title">SERPENT'S KEEP 3D</div>
+        <div class="brand-sub">DARK STONE STEPS &amp; SNAKE DOORS</div>
+      </div>
+    </div>
+    <div class="top-btns">
+      <button class="px-btn" id="btnCam">🎥 CAM</button>
+      <button class="px-btn cyan" id="btnOnline">🌐 ONLINE</button>
+      <button class="px-btn" id="btnSound">🔊 SFX</button>
+      <button class="px-btn gold" id="btnNewGame">✦ NEW</button>
+    </div>
+  </header>
+
+  <div class="event-toast" id="eventToast">SNAKE DOOR OPENED!</div>
+
+  <footer class="hud-bottom">
+    <div class="roster-box glass-panel" id="rosterBox"></div>
+    <div class="dice-dock glass-panel">
+      <canvas id="diceCanvas" width="56" height="56" title="Click to Roll"></canvas>
+      <div class="dice-right">
+        <button class="px-btn gold roll-btn" id="btnRoll">🎲 ROLL</button>
+        <div class="status-msg" id="statusMsg">Drag to orbit • SPACE to Roll!</div>
+      </div>
+    </div>
+  </footer>
+
+  <!-- Local Setup Modal -->
+  <div class="modal-backdrop" id="setupModal">
+    <div class="modal-box">
+      <h2 class="modal-title">✦ 4-CHARACTER MATCH</h2>
+      <div class="setup-grid" id="setupRows"></div>
+      <div class="modal-actions">
+        <button class="px-btn" id="btnCloseSetup">CANCEL</button>
+        <button class="px-btn gold" id="btnStartMatch">ENTER KEEP ▶</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Online + Bot Lobby Modal -->
+  <div class="modal-backdrop" id="onlineModal">
+    <div class="modal-box">
+      <h2 class="modal-title">🌐 ONLINE + BOT LOBBY</h2>
+      <div class="px-field">
+        <label for="inpNick">CHARACTER NICKNAME</label>
+        <input class="px-input" id="inpNick" maxlength="12" value="HUNTER" />
+      </div>
+      <div class="px-field">
+        <label for="inpServer">SERVER URL (AUTO-FILLED ON WEBSITE)</label>
+        <input class="px-input" id="inpServer" placeholder="wss://your-server.onrender.com" />
+      </div>
+      <div style="display:flex; gap:8px; align-items:flex-end;">
+        <div class="px-field" style="flex:1; margin-bottom:0;">
+          <label for="inpRoom">ROOM CODE</label>
+          <input class="px-input" id="inpRoom" maxlength="4" placeholder="ABCD" style="text-transform:uppercase;" />
+        </div>
+        <button class="px-btn cyan" id="btnJoinRoom">JOIN</button>
+        <button class="px-btn gold" id="btnCreateRoom">CREATE</button>
+      </div>
+      <div class="online-status" id="onlineStatus">Create a room, add Bots or invite friends!</div>
+      <div class="setup-grid" id="onlineLobbyList" style="margin-top:8px; margin-bottom:0;"></div>
+      <div class="modal-actions">
+        <button class="px-btn cyan" id="btnAddBot" style="display:none;">🤖 + ADD BOT</button>
+        <button class="px-btn" id="btnCloseOnline">CLOSE</button>
+        <button class="px-btn gold" id="btnStartOnline" style="display:none;">START MATCH ▶</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Winner Modal -->
+  <div class="modal-backdrop" id="winnerModal">
+    <div class="modal-box" style="text-align:center;">
+      <div style="font-size:38px; margin-bottom:8px;">👑</div>
+      <h2 class="modal-title" id="winnerTitle" style="margin-bottom:8px;">KNIGHT WINS!</h2>
+      <div style="font-size:12px; color:#b5aad1; margin-bottom:14px;">Conquered all 100 Dark Steps of Serpent's Keep!</div>
+      <div class="modal-actions" style="justify-content:center;">
+        <button class="px-btn gold" id="btnPlayAgain">PLAY AGAIN ▶</button>
+      </div>
+    </div>
+  </div>
+
+  <script>
+  (() => {
+    'use strict';
+
+    const CHARS = [
+      { id: 0, name: 'CRIMSON KNIGHT',  short: 'KNIGHT',  color: 0xff3b56, hex: '#ff3b56', accent: 0xffd036 },
+      { id: 1, name: 'EMERALD RANGER',  short: 'RANGER',  color: 0x20e386, hex: '#20e386', accent: 0xa7ffce },
+      { id: 2, name: 'AMBER WIZARD',    short: 'WIZARD',  color: 0xffb703, hex: '#ffb703', accent: 0xfff0a6 },
+      { id: 3, name: 'SAPPHIRE GOLEM',  short: 'GOLEM',   color: 0x3ea6ff, hex: '#3ea6ff', accent: 0x99e9ff }
+    ];
+
+    const STAIRS = { 4: 25, 13: 46, 33: 49, 42: 63, 50: 69, 74: 92 };
+    const SNAKE_DOORS = { 27: 5, 40: 3, 43: 18, 54: 31, 66: 45, 89: 53, 97: 78 };
+
+    class DarkAudio {
+      constructor() { this.ctx = null; this.enabled = true; }
+      init() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) this.ctx = new AC();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+      }
+      tone(freq, dur, type = 'square', vol = 0.1, slide = null, delay = 0) {
+        if (!this.enabled) return;
+        this.init(); if (!this.ctx) return;
+        const t = this.ctx.currentTime + delay, osc = this.ctx.createOscillator(), g = this.ctx.createGain();
+        osc.type = type; osc.frequency.setValueAtTime(freq, t);
+        if (slide) osc.frequency.exponentialRampToValueAtTime(slide, t + dur);
+        g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        osc.connect(g); g.connect(this.ctx.destination);
+        osc.start(t); osc.stop(t + dur + 0.01);
+      }
+      diceTick(i) { this.tone(220 + i * 18, 0.03, 'square', 0.08, 120); }
+      diceLock(six) {
+        if (six) [523,659,784].forEach((f,i) => this.tone(f, 0.1, 'square', 0.13, null, i*0.06));
+        else this.tone(180, 0.08, 'triangle', 0.15, 80);
+      }
+      step(i) { this.tone(280 + (i % 6) * 28, 0.055, 'triangle', 0.11, 420); }
+      stairClimb(i) { this.tone(360 + i * 45, 0.07, 'square', 0.1, 520 + i * 45); }
+      doorCreak() { this.tone(95, 0.35, 'sawtooth', 0.14, 62); this.tone(142, 0.3, 'triangle', 0.1, 88, 0.05); }
+      snakeHiss() { this.tone(680, 0.2, 'sawtooth', 0.11, 240); this.tone(420, 0.24, 'square', 0.1, 110, 0.08); }
+      doorSlam() { this.tone(110, 0.18, 'sawtooth', 0.2, 38); }
+      victory() { [523,659,784,1046,1318].forEach((f,i) => this.tone(f, 0.16, 'square', 0.13, null, i*0.09)); }
+    }
+    const sfx = new DarkAudio();
+
+    const container = document.getElementById('viewport3d');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x06040c);
+    scene.fog = new THREE.FogExp2(0x06040c, 0.022);
+
+    const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.1, 140);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    container.appendChild(renderer.domElement);
+
+    scene.add(new THREE.AmbientLight(0x3a2e5c, 0.9));
+    const dirLight = new THREE.DirectionalLight(0xffdca8, 1.15);
+    dirLight.position.set(12, 24, 14); dirLight.castShadow = true;
+    dirLight.shadow.mapSize.width = 1024; dirLight.shadow.mapSize.height = 1024;
+    scene.add(dirLight);
+    const rimLight = new THREE.PointLight(0x38bdf8, 1.2, 45); rimLight.position.set(-14, 10, -14); scene.add(rimLight);
+    const venomLight = new THREE.PointLight(0x38f28b, 0.9, 36); venomLight.position.set(0, 6, 0); scene.add(venomLight);
+
+    const TILE_SIZE = 2.1;
+    function getTileCoords(tileNum) {
+      const idx = Math.max(0, Math.min(99, tileNum - 1));
+      const row = Math.floor(idx / 10);
+      const col = row % 2 === 0 ? (idx % 10) : (9 - (idx % 10));
+      return new THREE.Vector3((col - 4.5) * TILE_SIZE, row * 0.28, (4.5 - row) * TILE_SIZE);
+    }
+
+    const baseDarkA = new THREE.MeshStandardMaterial({ color: 0x1a1429, roughness: 0.85, metalness: 0.15 });
+    const baseDarkB = new THREE.MeshStandardMaterial({ color: 0x241c38, roughness: 0.85, metalness: 0.15 });
+    const stairTileMat = new THREE.MeshStandardMaterial({ color: 0x3b2c12, emissive: 0x5c3e08, emissiveIntensity: 0.45, roughness: 0.6 });
+    const snakeTileMat = new THREE.MeshStandardMaterial({ color: 0x102b1c, emissive: 0x14522e, emissiveIntensity: 0.55, roughness: 0.6 });
+    const crownTileMat = new THREE.MeshStandardMaterial({ color: 0x543e0c, emissive: 0xffc836, emissiveIntensity: 0.45, roughness: 0.4 });
+
+    const floorMesh = new THREE.Mesh(new THREE.BoxGeometry(24, 1, 24), new THREE.MeshStandardMaterial({ color: 0x0b0814, roughness: 0.95 }));
+    floorMesh.position.set(0, -0.75, 0); floorMesh.receiveShadow = true; scene.add(floorMesh);
+
+    function makeTileNumberTexture(num, isStair, isSnake, isGoal) {
+      const c = document.createElement('canvas'); c.width = 64; c.height = 64;
+      const cx = c.getContext('2d');
+      cx.font = 'bold 20px monospace'; cx.textAlign = 'center'; cx.textBaseline = 'middle';
+      cx.fillStyle = isGoal ? '#ffe680' : (isSnake ? '#5effa8' : (isStair ? '#ffd269' : '#9c8ec2'));
+      cx.fillText(String(num), 32, 34);
+      const tex = new THREE.CanvasTexture(c); tex.magFilter = THREE.NearestFilter; return tex;
+    }
+
+    const tileBoxGeo = new THREE.BoxGeometry(1.9, 0.45, 1.9);
+    const labelGeo = new THREE.PlaneGeometry(1.4, 1.4);
+    for (let n = 1; n <= 100; n++) {
+      const pos = getTileCoords(n), isStair = STAIRS[n] !== undefined, isSnake = SNAKE_DOORS[n] !== undefined, isGoal = n === 100;
+      const mat = isGoal ? crownTileMat : (isSnake ? snakeTileMat : (isStair ? stairTileMat : ((n % 2 === 0) ? baseDarkA : baseDarkB)));
+      const tile = new THREE.Mesh(tileBoxGeo, mat);
+      tile.position.set(pos.x, pos.y - 0.22, pos.z); tile.receiveShadow = true; tile.castShadow = true; scene.add(tile);
+      const label = new THREE.Mesh(labelGeo, new THREE.MeshBasicMaterial({ map: makeTileNumberTexture(n, isStair, isSnake, isGoal), transparent: true, opacity: 0.9 }));
+      label.rotation.x = -Math.PI / 2; label.position.set(pos.x, pos.y + 0.015, pos.z); scene.add(label);
+    }
+
+    const stepMat = new THREE.MeshStandardMaterial({ color: 0xd9a13b, emissive: 0x4f3205, emissiveIntensity: 0.35, roughness: 0.55 });
+    const railMat = new THREE.MeshStandardMaterial({ color: 0x6b4c16, roughness: 0.7 });
+    Object.entries(STAIRS).forEach(([fromStr, toNum]) => {
+      const fromPos = getTileCoords(parseInt(fromStr, 10)), toPos = getTileCoords(toNum);
+      const stepsCount = Math.max(6, Math.round(fromPos.distanceTo(toPos) * 1.4));
+      const dir = new THREE.Vector3().subVectors(toPos, fromPos), angleY = Math.atan2(dir.x, dir.z);
+      for (let s = 1; s < stepsCount; s++) {
+        const f = s / stepsCount, p = new THREE.Vector3().lerpVectors(fromPos, toPos, f);
+        const stepMesh = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.2, 0.45), stepMat);
+        stepMesh.position.set(p.x, p.y + Math.sin(f * Math.PI) * 1.1 + 0.1, p.z);
+        stepMesh.rotation.y = angleY; stepMesh.castShadow = true; scene.add(stepMesh);
+      }
+      const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.25, 0.6, 0.25), railMat);
+      pillar.position.set(fromPos.x - 0.65, fromPos.y + 0.3, fromPos.z - 0.65); scene.add(pillar);
+    });
+
+    const snakeDoorObjects = {};
+    const doorFrameMat = new THREE.MeshStandardMaterial({ color: 0x1a1126, roughness: 0.7 });
+    const doorPanelMat = new THREE.MeshStandardMaterial({ color: 0x26382b, emissive: 0x0d2b18, emissiveIntensity: 0.6, roughness: 0.5 });
+    const snakeSkinMat = new THREE.MeshStandardMaterial({ color: 0x28e076, emissive: 0x0c592a, emissiveIntensity: 0.5, roughness: 0.4 });
+    const snakeEyeMat = new THREE.MeshBasicMaterial({ color: 0xff2a55 });
+
+    Object.entries(SNAKE_DOORS).forEach(([headStr, tailNum]) => {
+      const headNum = parseInt(headStr, 10), pos = getTileCoords(headNum), group = new THREE.Group();
+      group.position.set(pos.x, pos.y, pos.z - 0.55);
+      const lp = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.35, 0.28), doorFrameMat); lp.position.set(-0.48, 0.67, 0);
+      const rp = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.35, 0.28), doorFrameMat); rp.position.set(0.48, 0.67, 0);
+      const tl = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.24, 0.32), doorFrameMat); tl.position.set(0, 1.38, 0);
+      const vm = new THREE.Mesh(new THREE.PlaneGeometry(0.76, 1.25), new THREE.MeshBasicMaterial({ color: 0x091f14, side: THREE.DoubleSide }));
+      vm.position.set(0, 0.62, -0.08);
+      group.add(lp, rp, tl, vm);
+
+      const leftPivot = new THREE.Group(); leftPivot.position.set(-0.37, 0, 0.06);
+      const ld = new THREE.Mesh(new THREE.BoxGeometry(0.37, 1.22, 0.08), doorPanelMat); ld.position.set(0.185, 0.61, 0); leftPivot.add(ld);
+      const rightPivot = new THREE.Group(); rightPivot.position.set(0.37, 0, 0.06);
+      const rd = new THREE.Mesh(new THREE.BoxGeometry(0.37, 1.22, 0.08), doorPanelMat); rd.position.set(-0.185, 0.61, 0); rightPivot.add(rd);
+      group.add(leftPivot, rightPivot);
+
+      const snakeGroup = new THREE.Group(); snakeGroup.position.set(0, 0.45, -0.3); snakeGroup.visible = false;
+      const segments = [];
+      for (let i = 0; i < 6; i++) {
+        const size = i === 0 ? 0.34 : Math.max(0.14, 0.3 - i * 0.03);
+        const seg = new THREE.Mesh(new THREE.BoxGeometry(size, size, size * 1.2), snakeSkinMat);
+        seg.position.set(0, 0, -i * 0.26); snakeGroup.add(seg); segments.push(seg);
+      }
+      const eyeL = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, 0.08), snakeEyeMat); eyeL.position.set(-0.1, 0.08, 0.18);
+      const eyeR = eyeL.clone(); eyeR.position.x = 0.1; segments[0].add(eyeL, eyeR);
+      group.add(snakeGroup); scene.add(group);
+      snakeDoorObjects[headNum] = { group, leftPivot, rightPivot, snakeGroup, segments, tailNum };
+    });
+
+    const emberCount = 70, emberGeo = new THREE.BufferGeometry(), emberPos = new Float32Array(emberCount * 3);
+    for (let i = 0; i < emberCount; i++) {
+      emberPos[i*3] = (Math.random()-0.5)*24; emberPos[i*3+1] = Math.random()*8 + 0.5; emberPos[i*3+2] = (Math.random()-0.5)*24;
+    }
+    emberGeo.setAttribute('position', new THREE.BufferAttribute(emberPos, 3));
+    scene.add(new THREE.Points(emberGeo, new THREE.PointsMaterial({ color: 0x5effa8, size: 0.18, transparent: true, opacity: 0.7 })));
+
+    function buildCharacterMesh(charDef) {
+      const g = new THREE.Group();
+      const bodyMat = new THREE.MeshStandardMaterial({ color: charDef.color, roughness: 0.45 });
+      const accMat = new THREE.MeshStandardMaterial({ color: charDef.accent, emissive: charDef.accent, emissiveIntensity: 0.25, roughness: 0.35 });
+      const darkMat = new THREE.MeshStandardMaterial({ color: 0x181326, roughness: 0.7 });
+      const base = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.14, 0.65), darkMat); base.position.y = 0.07; g.add(base);
+      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.55, 0.36), bodyMat); torso.position.y = 0.42; torso.castShadow = true; g.add(torso);
+      const head = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.36, 0.36), bodyMat); head.position.y = 0.9; head.castShadow = true; g.add(head);
+
+      if (charDef.id === 0) {
+        const visor = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.1, 0.1), accMat); visor.position.set(0, 0.92, 0.16);
+        const plume = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.25, 0.28), accMat); plume.position.set(0, 1.18, -0.02);
+        g.add(visor, plume);
+      } else if (charDef.id === 1) {
+        const hood = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.35, 4), bodyMat); hood.position.set(0, 1.22, 0); hood.rotation.y = Math.PI / 4;
+        const gem = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.14), accMat); gem.position.set(0, 0.5, 0.2);
+        g.add(hood, gem);
+      } else if (charDef.id === 2) {
+        const hat = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.55, 6), bodyMat); hat.position.set(0, 1.32, 0);
+        const orb = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), accMat); orb.position.set(0.34, 0.72, 0.1);
+        g.add(hat, orb);
+      } else {
+        const hl = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.28, 0.1), accMat); hl.position.set(-0.2, 1.14, 0);
+        const hr = hl.clone(); hr.position.x = 0.2;
+        const core = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 0.1), accMat); core.position.set(0, 0.45, 0.16);
+        g.add(hl, hr, core);
+      }
+      return g;
+    }
+
+    let camState = { yaw: 0.45, pitch: 0.78, dist: 24, target: new THREE.Vector3(0, 1, 0), autoFollow: true };
+    let isDragging = false, lastPtr = { x: 0, y: 0 };
+    renderer.domElement.addEventListener('pointerdown', (e) => { isDragging = true; lastPtr = { x: e.clientX, y: e.clientY }; });
+    window.addEventListener('pointermove', (e) => {
+      if (!isDragging) return;
+      camState.yaw -= (e.clientX - lastPtr.x) * 0.006;
+      camState.pitch = Math.max(0.32, Math.min(1.35, camState.pitch + (e.clientY - lastPtr.y) * 0.005));
+      lastPtr = { x: e.clientX, y: e.clientY };
+    });
+    window.addEventListener('pointerup', () => { isDragging = false; });
+    renderer.domElement.addEventListener('wheel', (e) => { camState.dist = Math.max(11, Math.min(36, camState.dist + e.deltaY * 0.015)); }, { passive: true });
+
+    function updateCamera() {
+      const cx = camState.target.x + Math.sin(camState.yaw) * Math.cos(camState.pitch) * camState.dist;
+      const cy = camState.target.y + Math.sin(camState.pitch) * camState.dist;
+      const cz = camState.target.z + Math.cos(camState.yaw) * Math.cos(camState.pitch) * camState.dist;
+      camera.position.lerp(new THREE.Vector3(cx, cy, cz), 0.1);
+      camera.lookAt(camState.target);
+    }
+
+    let setupConfig = ['human', 'cpu', 'cpu', 'cpu'];
+    let state = { players: [], turn: 0, phase: 'WAIT_ROLL', diceValue: 1, onlineMode: false, mySeat: -1 };
+    let net = { ws: null, roomCode: null, isHost: false, mySeat: -1 };
+    let diceAnim = { phase: 'IDLE', scaleX: 1, scaleY: 1, angle: 0, displayVal: 6 };
+    let activeMotion = null, screenShake = 0;
+
+    const diceCanvas = document.getElementById('diceCanvas'), dCtx = diceCanvas.getContext('2d');
+    dCtx.imageSmoothingEnabled = false;
+    const btnRoll = document.getElementById('btnRoll'), statusMsg = document.getElementById('statusMsg');
+    const rosterBox = document.getElementById('rosterBox'), eventToast = document.getElementById('eventToast');
+
+    function showToast(msg, color = '#38f28b') { eventToast.textContent = msg; eventToast.style.borderColor = color; eventToast.classList.add('show'); }
+    function hideToast() { eventToast.classList.remove('show'); }
+
+    function isMyLocalTurn() {
+      const curr = state.players[state.turn];
+      if (!curr) return false;
+      if (state.onlineMode) return state.turn === state.mySeat;
+      return curr.mode === 'human';
+    }
+
+    function positionPlayersOnBoard() {
+      const tileGroups = new Map();
+      state.players.forEach((p, idx) => {
+        if (p.mode === 'off' || !p.mesh) return;
+        if (activeMotion && activeMotion.playerIdx === idx) return;
+        if (!tileGroups.has(p.tile)) tileGroups.set(p.tile, []);
+        tileGroups.get(p.tile).push(p);
+      });
+      const offs = [[0,0], [-0.4,-0.35], [0.4,0.35], [-0.4,0.35], [0.4,-0.35]];
+      tileGroups.forEach((grp, tileNum) => {
+        const base = getTileCoords(tileNum);
+        grp.forEach((p, i) => {
+          const [ox, oz] = grp.length === 1 ? [0,0] : offs[i % offs.length];
+          p.mesh.position.set(base.x + ox, base.y, base.z + oz);
+          p.mesh.scale.set(1,1,1); p.mesh.visible = true;
+        });
+      });
+    }
+
+    function startNewMatch(onlineSeats = null) {
+      state.players.forEach(p => { if (p.mesh) scene.remove(p.mesh); });
+      if (onlineSeats) {
+        state.onlineMode = true; state.mySeat = net.mySeat;
+        state.players = CHARS.map((ch, idx) => {
+          const s = onlineSeats.find(x => x.seat === idx);
+          const mesh = s ? buildCharacterMesh(ch) : null;
+          if (mesh) scene.add(mesh);
+          return { ...ch, displayName: s ? s.nick : ch.short, mode: !s ? 'off' : (s.isBot ? 'bot' : 'remote'), tile: 1, mesh };
+        });
+      } else {
+        state.onlineMode = false; state.mySeat = -1;
+        if (setupConfig.filter(m => m !== 'off').length < 2) setupConfig = ['human', 'cpu', 'off', 'off'];
+        state.players = CHARS.map((ch, idx) => {
+          const m = setupConfig[idx], mesh = m !== 'off' ? buildCharacterMesh(ch) : null;
+          if (mesh) scene.add(mesh);
+          return { ...ch, displayName: ch.short, mode: m, tile: 1, mesh };
+        });
+      }
+      state.turn = state.players.findIndex(p => p.mode !== 'off');
+      state.phase = 'WAIT_ROLL'; activeMotion = null; hideToast(); positionPlayersOnBoard();
+      camState.target.copy(getTileCoords(1));
+      document.getElementById('winnerModal').classList.remove('open');
+      updateHUD(); maybeTriggerCPU();
+    }
+
+    function updateHUD() {
+      const curr = state.players[state.turn];
+      if (!curr) return;
+      btnRoll.disabled = !(state.phase === 'WAIT_ROLL' && isMyLocalTurn());
+      rosterBox.innerHTML = state.players.map((p, idx) => {
+        const cls = 'p-card' + (idx === state.turn ? ' active' : '') + (p.mode === 'off' ? ' off' : '');
+        const tag = p.mode === 'off' ? 'OFF' : (state.onlineMode ? (p.mode === 'bot' ? 'BOT' : (idx === state.mySeat ? 'YOU' : 'NET')) : (p.mode === 'cpu' ? 'CPU' : 'P' + (idx + 1)));
+        return `<div class="${cls}"><div class="p-left"><span class="p-dot" style="background:${p.hex}"></span><span class="p-name">${p.displayName} (${tag})</span></div><span class="p-tile">${p.mode === 'off' ? '--' : 'T' + p.tile}</span></div>`;
+      }).join('');
+    }
+
+    function triggerRoll(forcedVal = null) {
+      if (state.phase !== 'WAIT_ROLL') return;
+      if (state.onlineMode && forcedVal === null) {
+        if (!isMyLocalTurn()) return;
+        sendWS({ type: 'ROLL', value: Math.floor(Math.random() * 6) + 1 });
+        return;
+      }
+      sfx.init(); state.phase = 'ROLLING'; btnRoll.disabled = true;
+      const val = forcedVal !== null ? forcedVal : Math.floor(Math.random() * 6) + 1;
+      state.diceValue = val; diceAnim.phase = 'TUMBLE';
+      let tick = 0;
+      const iv = setInterval(() => {
+        tick++;
+        diceAnim.displayVal = Math.floor(Math.random() * 6) + 1;
+        diceAnim.angle = (tick % 4) * (Math.PI / 2) + 0.3;
+        diceAnim.scaleX = 0.8 + Math.random() * 0.35; diceAnim.scaleY = 0.8 + Math.random() * 0.35;
+        sfx.diceTick(tick);
+        if (tick >= 16) {
+          clearInterval(iv);
+          diceAnim.phase = 'IDLE'; diceAnim.angle = 0; diceAnim.displayVal = val;
+          diceAnim.scaleX = 1.35; diceAnim.scaleY = 0.72;
+          sfx.diceLock(val === 6);
+          startPlayerMove(state.turn, val);
+        }
+      }, 36);
+    }
+
+    function startPlayerMove(playerIdx, dice) {
+      const p = state.players[playerIdx], targetTile = p.tile + dice;
+      if (targetTile > 100) {
+        statusMsg.textContent = `${p.displayName} rolled ${dice} — needs exact ${100 - p.tile}!`;
+        setTimeout(advanceTurn, 850);
+        return;
+      }
+      state.phase = 'MOVING';
+      statusMsg.textContent = `${p.displayName} rolled ${dice}! Moving to ${targetTile}...`;
+      const pathTiles = [];
+      for (let t = p.tile + 1; t <= targetTile; t++) pathTiles.push(t);
+      activeMotion = { mode: 'WALK', playerIdx, pathTiles, idx: 0, t: 0, fromPos: getTileCoords(p.tile), destTile: targetTile };
+    }
+
+    function startStairClimb(playerIdx, fromTile, toTile) {
+      showToast(`ASCENDING STONE STEPS! (${fromTile} → ${toTile})`, '#ffd036');
+      statusMsg.textContent = `${state.players[playerIdx].displayName} climbs the ancient steps!`;
+      const fromPos = getTileCoords(fromTile), toPos = getTileCoords(toTile), steps = 10, waypoints = [];
+      for (let i = 0; i <= steps; i++) {
+        const f = i / steps, v = new THREE.Vector3().lerpVectors(fromPos, toPos, f);
+        v.y += Math.sin(f * Math.PI) * 1.15; waypoints.push(v);
+      }
+      activeMotion = { mode: 'CLIMB', playerIdx, waypoints, idx: 0, t: 0, destTile: toTile };
+    }
+
+    function startSnakeDoorCutscene(playerIdx, headTile, tailTile) {
+      showToast(`🐍 SNAKE DOOR OPENED! (${headTile} → ${tailTile})`, '#38f28b');
+      statusMsg.textContent = `A serpent drags ${state.players[playerIdx].displayName} inside!`;
+      sfx.doorCreak();
+      activeMotion = { mode: 'SNAKE_DOOR', stage: 'OPEN_DOOR', timer: 0, playerIdx, headTile, tailTile, doorObj: snakeDoorObjects[headTile] };
+    }
+
+    function finalizeTileLanding(playerIdx, tileNum) {
+      const p = state.players[playerIdx]; p.tile = tileNum; hideToast(); positionPlayersOnBoard(); updateHUD();
+      if (tileNum === 100) {
+        state.phase = 'GAME_OVER'; sfx.victory();
+        document.getElementById('winnerTitle').textContent = `${p.displayName} WINS!`;
+        document.getElementById('winnerModal').classList.add('open');
+        return;
+      }
+      if (state.diceValue === 6) {
+        state.phase = 'WAIT_ROLL'; statusMsg.textContent = `${p.displayName} rolled 6 — BONUS ROLL!`;
+        updateHUD(); maybeTriggerCPU();
+      } else advanceTurn();
+    }
+
+    function advanceTurn() {
+      let next = (state.turn + 1) % 4;
+      while (state.players[next].mode === 'off') next = (next + 1) % 4;
+      state.turn = next; state.phase = 'WAIT_ROLL';
+      const curr = state.players[state.turn];
+      if (camState.autoFollow && curr.mesh) camState.target.copy(curr.mesh.position);
+      statusMsg.textContent = isMyLocalTurn() ? `${curr.displayName}'s turn — Roll!` : `${curr.displayName} thinking...`;
+      updateHUD(); maybeTriggerCPU();
+    }
+
+    function maybeTriggerCPU() {
+      const curr = state.players[state.turn];
+      if (!curr || state.phase !== 'WAIT_ROLL') return;
+      if (!state.onlineMode && curr.mode === 'cpu') {
+        setTimeout(() => { if (state.phase === 'WAIT_ROLL' && state.players[state.turn].mode === 'cpu') triggerRoll(null); }, 750);
+      } else if (state.onlineMode && curr.mode === 'bot' && net.isHost) {
+        setTimeout(() => {
+          if (state.phase === 'WAIT_ROLL' && state.players[state.turn].mode === 'bot') {
+            sendWS({ type: 'ROLL', value: Math.floor(Math.random() * 6) + 1 });
+          }
+        }, 750);
+      }
+    }
+
+    function drawDice() {
+      dCtx.clearRect(0, 0, 56, 56);
+      diceAnim.scaleX += (1 - diceAnim.scaleX) * 0.22; diceAnim.scaleY += (1 - diceAnim.scaleY) * 0.22;
+      const w = Math.round(34 * diceAnim.scaleX), h = Math.round(34 * diceAnim.scaleY);
+      dCtx.save(); dCtx.translate(28, 28);
+      if (diceAnim.phase === 'TUMBLE') dCtx.rotate(diceAnim.angle);
+      const x = -Math.round(w/2), y = -Math.round(h/2);
+      dCtx.fillStyle = diceAnim.displayVal === 6 ? '#ffd036' : '#38f28b'; dCtx.fillRect(x, y, w, h);
+      dCtx.fillStyle = '#fffdf5'; dCtx.fillRect(x+2, y+2, w-4, h-4);
+      const pipMap = { 1:[[0,0]], 2:[[-1,-1],[1,1]], 3:[[-1,-1],[0,0],[1,1]], 4:[[-1,-1],[1,-1],[-1,1],[1,1]], 5:[[-1,-1],[1,-1],[0,0],[-1,1],[1,1]], 6:[[-1,-1],[1,-1],[-1,0],[1,0],[-1,1],[1,1]] };
+      dCtx.fillStyle = diceAnim.displayVal === 6 ? '#ff2a4b' : '#120d24';
+      const sp = Math.round(w * 0.24);
+      (pipMap[diceAnim.displayVal] || pipMap[1]).forEach(([dx, dy]) => dCtx.fillRect(Math.round(dx*sp-2), Math.round(dy*sp-2), 4, 4));
+      dCtx.restore();
+    }
+
+    let clockTick = 0;
+    function animate() {
+      requestAnimationFrame(animate);
+      clockTick += 0.02;
+
+      const posAttr = emberGeo.attributes.position;
+      for (let i = 0; i < emberCount; i++) {
+        posAttr.array[i*3+1] += 0.01;
+        if (posAttr.array[i*3+1] > 9) posAttr.array[i*3+1] = 0.4;
+      }
+      posAttr.needsUpdate = true;
+
+      if (activeMotion) {
+        const p = state.players[activeMotion.playerIdx];
+
+        if (activeMotion.mode === 'WALK') {
+          if (activeMotion.t === 0) sfx.step(activeMotion.idx);
+          activeMotion.t += 0.065; // Smooth, unhurried step-by-step hop!
+          const nextPos = getTileCoords(activeMotion.pathTiles[activeMotion.idx]);
+          const lerpPos = new THREE.Vector3().lerpVectors(activeMotion.fromPos, nextPos, Math.min(1, activeMotion.t));
+          lerpPos.y += Math.sin(Math.min(1, activeMotion.t) * Math.PI) * 0.6;
+          p.mesh.position.copy(lerpPos);
+          if (camState.autoFollow) camState.target.lerp(lerpPos, 0.14);
+
+          if (activeMotion.t >= 1) {
+            activeMotion.fromPos = nextPos; activeMotion.idx++; activeMotion.t = 0;
+            if (activeMotion.idx >= activeMotion.pathTiles.length) {
+              const landed = activeMotion.destTile; p.tile = landed; activeMotion = null;
+              if (STAIRS[landed] !== undefined) startStairClimb(p.id, landed, STAIRS[landed]);
+              else if (SNAKE_DOORS[landed] !== undefined) startSnakeDoorCutscene(p.id, landed, SNAKE_DOORS[landed]);
+              else finalizeTileLanding(p.id, landed);
+            }
+          }
+        } else if (activeMotion.mode === 'CLIMB') {
+          if (activeMotion.t === 0) sfx.stairClimb(activeMotion.idx);
+          activeMotion.t += 0.095; // Deliberate stone stair climb!
+          const a = activeMotion.waypoints[activeMotion.idx], b = activeMotion.waypoints[Math.min(activeMotion.idx+1, activeMotion.waypoints.length-1)];
+          const pos = new THREE.Vector3().lerpVectors(a, b, Math.min(1, activeMotion.t));
+          pos.y += Math.sin(Math.min(1, activeMotion.t) * Math.PI) * 0.25;
+          p.mesh.position.copy(pos);
+          if (camState.autoFollow) camState.target.lerp(pos, 0.16);
+          if (activeMotion.t >= 1) {
+            activeMotion.idx++; activeMotion.t = 0;
+            if (activeMotion.idx >= activeMotion.waypoints.length - 1) {
+              const dest = activeMotion.destTile; activeMotion = null; finalizeTileLanding(p.id, dest);
+            }
+          }
+        } else if (activeMotion.mode === 'SNAKE_DOOR') {
+          const m = activeMotion, d = m.doorObj, headPos = getTileCoords(m.headTile);
+          m.timer += 0.018; // Dramatic, readable Snake Door cutscene!
+          if (camState.autoFollow) camState.target.lerp(headPos, 0.14);
+
+          if (m.stage === 'OPEN_DOOR') {
+            const prog = Math.min(1, m.timer);
+            d.leftPivot.rotation.y = -prog * 1.9; d.rightPivot.rotation.y = prog * 1.9;
+            if (prog >= 1) { m.stage = 'SNAKE_OUT'; m.timer = 0; d.snakeGroup.visible = true; sfx.snakeHiss(); }
+          } else if (m.stage === 'SNAKE_OUT') {
+            const prog = Math.min(1, m.timer * 1.2);
+            d.snakeGroup.position.z = -0.3 + prog * 1.05;
+            d.segments.forEach((seg, si) => { seg.position.x = Math.sin(clockTick * 8 + si * 0.8) * 0.14; });
+            if (prog >= 1) { m.stage = 'PULL_IN'; m.timer = 0; }
+          } else if (m.stage === 'PULL_IN') {
+            const prog = Math.min(1, m.timer * 1.25);
+            d.snakeGroup.position.z = 0.75 - prog * 1.15;
+            p.mesh.position.lerpVectors(headPos, new THREE.Vector3(headPos.x, headPos.y + 0.35, headPos.z - 0.65), prog);
+            const sc = Math.max(0.05, 1 - prog * 0.85); p.mesh.scale.set(sc, sc, sc);
+            if (prog >= 1) {
+              p.mesh.visible = false; d.snakeGroup.visible = false;
+              d.leftPivot.rotation.y = 0; d.rightPivot.rotation.y = 0;
+              sfx.doorSlam(); screenShake = 8; m.stage = 'DROP_TAIL'; m.timer = 0;
+            }
+          } else if (m.stage === 'DROP_TAIL') {
+            const tailPos = getTileCoords(m.tailTile);
+            if (camState.autoFollow) camState.target.lerp(tailPos, 0.12);
+            const prog = Math.min(1, m.timer * 1.05);
+            if (prog > 0.35) {
+              p.mesh.visible = true; p.mesh.scale.set(1,1,1);
+              p.mesh.position.set(tailPos.x, tailPos.y + (1 - (prog - 0.35)/0.65) * 4.5, tailPos.z);
+            }
+            if (prog >= 1) { const dest = m.tailTile; activeMotion = null; finalizeTileLanding(p.id, dest); }
+          }
+        }
+      }
+
+      if (screenShake > 0) {
+        screenShake--;
+        camera.position.x += (Math.random() - 0.5) * 0.35;
+        camera.position.y += (Math.random() - 0.5) * 0.35;
+      }
+
+      updateCamera(); drawDice(); renderer.render(scene, camera);
+    }
+
+    function getDefaultServerURL() {
+      if (window.location.protocol === 'http:' || window.location.protocol === 'https:') {
+        const h = window.location.host;
+        if (h && !h.includes('googleusercontent') && !h.includes('about:')) return (window.location.protocol === 'https:' ? 'wss://' : 'ws://') + h;
+      }
+      return '';
+    }
+    function sendWS(obj) { if (net.ws && net.ws.readyState === WebSocket.OPEN) net.ws.send(JSON.stringify(obj)); }
+
+    function connectAndSend(payload) {
+      const url = document.getElementById('inpServer').value.trim(), st = document.getElementById('onlineStatus');
+      if (!url) { st.textContent = 'Paste your Server wss:// URL!'; return; }
+      if (net.ws) try { net.ws.close(); } catch (_) {}
+      st.textContent = 'Connecting...';
+      try {
+        const ws = new WebSocket(url); net.ws = ws;
+        ws.onopen = () => { st.textContent = 'Connected! Joining room...'; sendWS(payload); };
+        ws.onerror = () => { st.textContent = 'Connection failed. Check URL!'; };
+        ws.onmessage = (ev) => {
+          let msg; try { msg = JSON.parse(ev.data); } catch (_) { return; }
+          if (msg.type === 'ERROR') { st.textContent = 'Error: ' + msg.message; return; }
+          if (msg.type === 'ROOM_UPDATE') {
+            net.roomCode = msg.code;
+            if (typeof msg.yourSeat === 'number') net.mySeat = msg.yourSeat;
+            net.isHost = (net.mySeat === msg.hostSeat);
+            st.textContent = `Room ${msg.code} (${msg.seats.length}/4 players)`;
+            document.getElementById('onlineLobbyList').innerHTML = msg.seats.map(s => `
+              <div class="setup-row">
+                <span><b style="color:${CHARS[s.seat].hex}">${CHARS[s.seat].short}</b> — ${s.nick}</span>
+                <span>${s.isBot ? 'BOT' : (s.seat === msg.hostSeat ? 'HOST' : 'READY')}</span>
+              </div>
+            `).join('');
+            document.getElementById('btnAddBot').style.display = (net.isHost && msg.seats.length < 4) ? 'inline-flex' : 'none';
+            document.getElementById('btnStartOnline').style.display = (net.isHost && msg.seats.length >= 2) ? 'inline-flex' : 'none';
+          }
+          if (msg.type === 'START_GAME') { document.getElementById('onlineModal').classList.remove('open'); startNewMatch(msg.seats); }
+          if (msg.type === 'ROLL') triggerRoll(msg.value);
+        };
+      } catch (_) { st.textContent = 'Invalid WebSocket URL.'; }
+    }
+
+    btnRoll.addEventListener('click', () => triggerRoll(null));
+    diceCanvas.addEventListener('click', () => triggerRoll(null));
+    window.addEventListener('keydown', (e) => {
+      if (document.querySelector('.modal-backdrop.open')) return;
+      if (e.code === 'Space' || e.code === 'Enter') { e.preventDefault(); if (state.phase === 'WAIT_ROLL' && isMyLocalTurn()) triggerRoll(null); }
+    });
+    document.getElementById('btnSound').addEventListener('click', (e) => { sfx.enabled = !sfx.enabled; e.currentTarget.textContent = sfx.enabled ? '🔊 SFX' : '🔇 MUTE'; });
+    document.getElementById('btnCam').addEventListener('click', () => { camState.yaw = 0.45; camState.pitch = 0.78; camState.dist = 24; camState.target.set(0, 1, 0); });
+
+    const setupModal = document.getElementById('setupModal'), onlineModal = document.getElementById('onlineModal');
+    function renderSetupRows() {
+      const box = document.getElementById('setupRows'); box.innerHTML = '';
+      CHARS.forEach((ch, idx) => {
+        const row = document.createElement('div'); row.className = 'setup-row';
+        row.innerHTML = `<span style="color:${ch.hex}; font-weight:700;">${ch.name}</span><div class="mode-pills">${['human','cpu','off'].map(m => `<button class="mode-pill ${setupConfig[idx]===m?'selected':''}" data-p="${idx}" data-m="${m}">${m.toUpperCase()}</button>`).join('')}</div>`;
+        box.appendChild(row);
+      });
+      box.querySelectorAll('.mode-pill').forEach(b => b.addEventListener('click', () => { setupConfig[parseInt(b.dataset.p,10)] = b.dataset.m; renderSetupRows(); }));
+    }
+
+    document.getElementById('btnNewGame').addEventListener('click', () => { renderSetupRows(); setupModal.classList.add('open'); });
+    document.getElementById('btnCloseSetup').addEventListener('click', () => setupModal.classList.remove('open'));
+    document.getElementById('btnStartMatch').addEventListener('click', () => { setupModal.classList.remove('open'); startNewMatch(null); });
+
+    document.getElementById('btnOnline').addEventListener('click', () => {
+      const def = getDefaultServerURL(), inp = document.getElementById('inpServer');
+      if (def && !inp.value) inp.value = def;
+      onlineModal.classList.add('open');
+    });
+    document.getElementById('btnCloseOnline').addEventListener('click', () => onlineModal.classList.remove('open'));
+    document.getElementById('btnCreateRoom').addEventListener('click', () => connectAndSend({ type: 'CREATE', game: 'snake', nick: document.getElementById('inpNick').value.trim() || 'HUNTER' }));
+    document.getElementById('btnJoinRoom').addEventListener('click', () => {
+      const code = document.getElementById('inpRoom').value.trim().toUpperCase();
+      if (code.length < 4) { document.getElementById('onlineStatus').textContent = 'Enter 4-letter Room Code!'; return; }
+      connectAndSend({ type: 'JOIN', game: 'snake', nick: document.getElementById('inpNick').value.trim() || 'HUNTER', code });
+    });
+    document.getElementById('btnAddBot').addEventListener('click', () => sendWS({ type: 'ADD_BOT' }));
+    document.getElementById('btnStartOnline').addEventListener('click', () => sendWS({ type: 'START_GAME' }));
+    document.getElementById('btnPlayAgain').addEventListener('click', () => {
+      if (state.onlineMode && net.isHost) sendWS({ type: 'START_GAME' });
+      else startNewMatch(null);
+    });
+
+    window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
+    window.addEventListener('load', () => { startNewMatch(null); animate(); });
+  })();
+  </script>
+</body>
+</html>
