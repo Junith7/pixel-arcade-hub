@@ -1,0 +1,730 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>PIXEL JENGA 3D — 2P &amp; Bot Tower</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    :root {
+      --bg-void: #080612;
+      --glass-bg: rgba(18, 13, 34, 0.76);
+      --glass-border: rgba(255, 255, 255, 0.2);
+      --gold: #ffd036;
+      --text-main: #f9f6ee;
+      --text-dim: #a99ec9;
+    }
+
+    * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: var(--bg-void); color: var(--text-main);
+      font-family: 'Silkscreen', 'Courier New', monospace;
+    }
+
+    #viewport3d { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1; touch-action: none; }
+
+    .glass-panel {
+      background: var(--glass-bg);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 2px solid var(--glass-border);
+      box-shadow: inset 0 2px 0 rgba(255,255,255,0.16), 0 8px 28px rgba(0,0,0,0.75);
+    }
+
+    .pause-fab {
+      position: fixed; top: 10px; right: 10px; z-index: 45;
+      width: 38px; height: 38px; padding: 0;
+      font-size: 15px; background: rgba(18,13,34,0.9);
+      border: 2px solid #ffd036; color: #ffea8a;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.65);
+      cursor: pointer; display: grid; place-items: center;
+    }
+
+    .hud-top { display: none !important; }
+    .hud-top.menu-open {
+      display: flex !important; position: fixed !important;
+      top: 50% !important; left: 50% !important; transform: translate(-50%, -50%) !important;
+      width: min(92vw, 380px) !important; flex-direction: column !important;
+      align-items: stretch !important; gap: 14px !important; padding: 20px !important;
+      z-index: 55 !important; background: rgba(18,13,34,0.97) !important;
+      border: 3px solid #ffd036 !important;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.92), 0 0 0 9999px rgba(6,4,14,0.72) !important;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-icon { width: 28px; height: 28px; display: grid; place-items: center; background: #ffd036; color: #241300; border: 2px solid #fff; font-size: 15px; }
+    .brand-title { font-family: 'Press Start 2P', monospace; font-size: 12px; color: #ffea8a; }
+    .brand-sub { font-size: 10px; color: var(--text-dim); margin-top: 2px; }
+    .top-btns { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+
+    .px-btn {
+      font-family: 'Silkscreen', monospace; font-weight: 700; font-size: 12px;
+      padding: 8px 12px; background: rgba(44,34,78,0.85); color: var(--text-main);
+      border: 2px solid rgba(180,165,230,0.42); box-shadow: 0 3px 0 #090612;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .px-btn.gold { background: linear-gradient(180deg, #ffd75e, #d48e15); color: #211000; border-color: #fff6be; }
+    .px-btn.cyan { background: linear-gradient(180deg, #38bdf8, #156eb8); color: #fff; border-color: #bae6fd; }
+
+    /* Bottom Compact HUD */
+    .hud-bottom {
+      position: fixed; bottom: 10px; left: 10px; right: 10px; z-index: 10;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 10px; padding: 8px 12px; max-width: 680px; margin: 0 auto;
+    }
+    .p-badge {
+      display: flex; align-items: center; gap: 7px; padding: 5px 10px;
+      background: rgba(10,8,24,0.8); border: 2px solid rgba(255,255,255,0.16); font-size: 11px;
+    }
+    .p-badge.active { border-color: #ffea8a; box-shadow: 0 0 12px rgba(255,234,138,0.35); }
+    .p-dot { width: 10px; height: 10px; border: 1px solid #fff; }
+    .status-mid { flex: 1; text-align: center; font-size: 11px; color: #a5f3fc; }
+
+    /* Gate, Countdown & Pause */
+    .gate-overlay {
+      position: fixed; inset: 0; z-index: 60; background: rgba(6,4,14,0.85); backdrop-filter: blur(10px);
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .gate-overlay.open { display: flex; }
+    .gate-card {
+      width: 100%; max-width: 390px; text-align: center; background: rgba(18,13,34,0.96);
+      border: 3px solid var(--gold); padding: 24px 20px; box-shadow: 0 18px 48px rgba(0,0,0,0.85);
+    }
+    .countdown-num { font-family: 'Press Start 2P', monospace; font-size: 64px; color: #ffea8a; text-shadow: 4px 4px 0 #4d2c00; animation: cdPop 0.5s steps(4); }
+    @keyframes cdPop { 0% { transform: scale(1.6); opacity: 0.4; } 100% { transform: scale(1); opacity: 1; } }
+
+    .remote-pause-banner {
+      position: fixed; inset: 0; z-index: 54; background: rgba(6,4,14,0.72); backdrop-filter: blur(6px);
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .remote-pause-banner.open { display: flex; }
+    .remote-pause-card { text-align: center; background: rgba(18,13,34,0.96); border: 3px solid #ffd036; padding: 22px 24px; max-width: 340px; width: 100%; }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(6,4,12,0.8); backdrop-filter: blur(6px);
+      display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box { width: 100%; max-width: 440px; background: rgba(18,13,34,0.96); border: 3px solid var(--gold); padding: 18px; }
+    .modal-title { font-family: 'Press Start 2P', monospace; font-size: 13px; color: #ffea8a; margin: 0 0 12px 0; }
+    .mode-pills { display: flex; gap: 6px; justify-content: center; margin-bottom: 14px; }
+    .mode-pill { font-family: 'Silkscreen', monospace; font-size: 11px; font-weight: 700; padding: 6px 10px; background: #100c22; color: var(--text-dim); border: 2px solid rgba(255,255,255,0.2); cursor: pointer; }
+    .mode-pill.selected { background: #ffea8a; color: #211000; border-color: #fff; }
+    .px-field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 9px; }
+    .px-field label { font-size: 11px; color: var(--text-dim); }
+    .px-input { width: 100%; padding: 7px 9px; background: rgba(8,6,18,0.9); border: 2px solid rgba(255,255,255,0.22); color: #fff; font-family: 'Silkscreen', monospace; font-size: 12px; outline: none; }
+    .online-status { padding: 8px; background: rgba(8,6,18,0.8); border: 2px solid rgba(255,255,255,0.15); font-size: 11px; color: #a5f3fc; margin-top: 8px; min-height: 32px; }
+    .setup-row { display: flex; align-items: center; justify-content: space-between; padding: 7px 9px; background: rgba(38,29,64,0.7); border: 2px solid rgba(255,255,255,0.14); font-size: 12px; margin-top: 6px; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  
+    .rotate-bar {
+      position: fixed; bottom: 62px; left: 50%; transform: translateX(-50%); z-index: 12;
+      width: min(92vw, 420px); display: flex; align-items: center; gap: 10px;
+      padding: 6px 12px; font-size: 11px; color: #ffea8a;
+    }
+    .rotate-bar input[type="range"] { flex: 1; accent-color: #ffd036; height: 22px; cursor: pointer; }
+
+  </style>
+</head>
+<body>
+  <div id="viewport3d"></div>
+
+  <header class="hud-top glass-panel">
+    <div class="brand">
+      <div class="brand-icon">🧱</div>
+      <div>
+        <div class="brand-title">PIXEL JENGA 3D</div>
+        <div class="brand-sub" id="modeBadge">VS BOT • 3D TOWER</div>
+      </div>
+    </div>
+    <div class="top-btns">
+      <button class="px-btn gold" id="btnResumeMenu">▶ RESUME</button>
+      <button class="px-btn" id="btnMainMenu">🏠 MAIN MENU</button>
+      <button class="px-btn" id="btnCam">🎥 RESET CAM</button>
+      <button class="px-btn cyan" id="btnOnline">🌐 ONLINE</button>
+      <button class="px-btn" id="btnSound">🔊 SFX</button>
+      <button class="px-btn gold" id="btnNewGame">✦ NEW / MODE</button>
+    </div>
+  </header>
+
+  <div class="rotate-bar glass-panel">
+    <span>🔄 ROTATE</span>
+    <input type="range" id="camRotateSlider" min="0" max="628" value="72" />
+  </div>
+
+  <footer class="hud-bottom glass-panel">
+    <div class="p-badge" id="badge0"><span class="p-dot" style="background:#ff3b56;"></span><span id="name0">YOU</span></div>
+    <div class="status-mid" id="statusMsg">Tap a block to pull! Drag to orbit.</div>
+    <div class="p-badge" id="badge1"><span id="name1">BOT</span><span class="p-dot" style="background:#3ea6ff;"></span></div>
+  </footer>
+
+  <!-- Play Gate & 3-2-1 Countdown -->
+  <div class="gate-overlay open" id="gateOverlay">
+    <div class="gate-card" id="gateStartBox">
+      <div style="font-size:36px; margin-bottom:10px;">🧱💥</div>
+      <h2 class="modal-title" style="margin-bottom:8px;">PIXEL JENGA 3D</h2>
+      <div style="font-size:12px; color:#a99ec9; margin-bottom:14px;">2P &amp; Bot • Pull Blocks Without Crashing!</div>
+      <div class="mode-pills" id="gateModePills">
+        <button class="mode-pill selected" data-gm="bot">VS BOT</button>
+        <button class="mode-pill" data-gm="local">2P LOCAL</button>
+      </div>
+      <button class="px-btn gold" id="btnGatePlay" style="width:100%; justify-content:center; padding:13px; font-family:'Press Start 2P',monospace; font-size:13px;">▶ PLAY</button>
+    </div>
+    <div class="gate-card" id="gateCountdownBox" style="display:none; background:transparent; border:none; box-shadow:none;">
+      <div class="countdown-num" id="countdownNum">3</div>
+    </div>
+  </div>
+
+  <div class="remote-pause-banner" id="remotePauseBanner">
+    <div class="remote-pause-card">
+      <div style="font-size:32px; margin-bottom:8px;">⏸</div>
+      <div class="modal-title" id="remotePauseText" style="margin-bottom:14px;">PAUSED BY PLAYER</div>
+      <button class="px-btn gold" id="btnRemoteResume" style="width:100%; justify-content:center;">▶ RESUME</button>
+    </div>
+  </div>
+
+  <!-- Online Lobby Modal -->
+  <div class="modal-backdrop" id="onlineModal">
+    <div class="modal-box">
+      <h2 class="modal-title">🌐 ONLINE JENGA (2P)</h2>
+      <div class="px-field">
+        <label for="inpNick">YOUR NICKNAME</label>
+        <input class="px-input" id="inpNick" maxlength="12" value="BUILDER" />
+      </div>
+      <div class="px-field">
+        <label for="inpServer">SERVER URL (AUTO-FILLED ON WEBSITE)</label>
+        <input class="px-input" id="inpServer" placeholder="wss://your-server.onrender.com" />
+      </div>
+      <div style="display:flex; gap:8px; align-items:flex-end;">
+        <div class="px-field" style="flex:1; margin-bottom:0;">
+          <label for="inpRoom">ROOM CODE</label>
+          <input class="px-input" id="inpRoom" maxlength="4" placeholder="ABCD" style="text-transform:uppercase;" />
+        </div>
+        <button class="px-btn cyan" id="btnJoinRoom">JOIN</button>
+        <button class="px-btn gold" id="btnCreateRoom">CREATE</button>
+      </div>
+      <div class="online-status" id="onlineStatus">Create or Join a 2P room!</div>
+      <div id="onlineLobbyList"></div>
+      <div class="modal-actions">
+        <button class="px-btn" id="btnCloseOnline">CLOSE</button>
+        <button class="px-btn gold" id="btnStartOnline" style="display:none;">START MATCH ▶</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Winner Modal -->
+  <div class="modal-backdrop" id="winnerModal">
+    <div class="modal-box" style="text-align:center;">
+      <div style="font-size:40px; margin-bottom:8px;">🏆</div>
+      <h2 class="modal-title" id="winnerTitle">YOU WIN!</h2>
+      <div style="font-size:12px; color:#a99ec9; margin-bottom:14px;" id="winnerSub">Opponent crashed the tower!</div>
+      <div class="modal-actions" style="justify-content:center;">
+        <button class="px-btn gold" id="btnPlayAgain">PLAY AGAIN ▶</button>
+      </div>
+    </div>
+  </div>
+
+  <button class="pause-fab" id="pauseFab" title="Menu / Pause">⏸</button>
+
+  <script>
+  (() => {
+    'use strict';
+
+    const BLK_W = 0.92;
+    const BLK_H = 0.56;
+    const BLK_L = 2.85;
+    const INIT_LAYERS = 15;
+
+    class JengaAudio {
+      constructor() { this.ctx = null; this.enabled = true; }
+      init() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) this.ctx = new AC();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+      }
+      tone(freq, dur, type = 'square', vol = 0.11, slide = null, delay = 0) {
+        if (!this.enabled) return;
+        this.init(); if (!this.ctx) return;
+        const t = this.ctx.currentTime + delay, osc = this.ctx.createOscillator(), g = this.ctx.createGain();
+        osc.type = type; osc.frequency.setValueAtTime(freq, t);
+        if (slide) osc.frequency.exponentialRampToValueAtTime(slide, t + dur);
+        g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        osc.connect(g); g.connect(this.ctx.destination);
+        osc.start(t); osc.stop(t + dur + 0.01);
+      }
+      slide() { this.tone(180, 0.14, 'triangle', 0.11, 240); }
+      place() { this.tone(320, 0.07, 'square', 0.12, 160); }
+      crash() {
+        this.tone(130, 0.45, 'sawtooth', 0.22, 32, 0);
+        this.tone(220, 0.3, 'square', 0.16, 48, 0.06);
+        this.tone(90, 0.5, 'triangle', 0.2, 28, 0.12);
+      }
+      countdown(go) { this.tone(go ? 880 : 440, go ? 0.2 : 0.1, 'square', 0.13); }
+      win() { [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.15, 'square', 0.14, null, i * 0.09)); }
+    }
+    const sfx = new JengaAudio();
+
+    // Three.js Scene
+    const container = document.getElementById('viewport3d');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x080612);
+    scene.fog = new THREE.FogExp2(0x080612, 0.018);
+
+    const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.1, 120);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    container.appendChild(renderer.domElement);
+
+    scene.add(new THREE.AmbientLight(0x6c5c9c, 0.95));
+    const dirLight = new THREE.DirectionalLight(0xffe8c2, 1.2);
+    dirLight.position.set(10, 22, 12); dirLight.castShadow = true; scene.add(dirLight);
+    const rimA = new THREE.PointLight(0x00e5ff, 0.9, 30); rimA.position.set(-10, 8, -10); scene.add(rimA);
+
+    // Table Pedestal
+    const pedestal = new THREE.Mesh(
+      new THREE.BoxGeometry(8, 0.6, 8),
+      new THREE.MeshStandardMaterial({ color: 0x1b142e, roughness: 0.8 })
+    );
+    pedestal.position.y = -0.3; pedestal.receiveShadow = true; scene.add(pedestal);
+    const floor = new THREE.Mesh(
+      new THREE.BoxGeometry(40, 0.4, 40),
+      new THREE.MeshStandardMaterial({ color: 0x0d0a1a, roughness: 0.95 })
+    );
+    floor.position.y = -0.8; floor.receiveShadow = true; scene.add(floor);
+
+    const towerGroup = new THREE.Group();
+    scene.add(towerGroup);
+
+    const blockGeo = new THREE.BoxGeometry(BLK_W, BLK_H, BLK_L);
+    const WOOD_COLS = [0xd9944e, 0xc7823e, 0xe3a462];
+
+    let state = {
+      mode: 'bot', // 'bot' | 'local' | 'online'
+      onlineMode: false,
+      mySeat: 0,
+      players: [],
+      turn: 0,
+      phase: 'WAIT', // WAIT | ANIMATING | COLLAPSED | GAME_OVER
+      blocks: [],    // { id, layer, slot, mesh, removed, vx, vy, vz, vrx, vry }
+      topLayer: INIT_LAYERS - 1,
+      topSlotsUsed: 3,
+      wobble: 0,
+      leanX: 0,
+      leanZ: 0
+    };
+    let net = { ws: null, roomCode: null, isHost: false, mySeat: 0 };
+    let activePull = null;
+    let camState = { yaw: 0.72, pitch: 0.42, dist: 14.5, targetY: 4.5 };
+    let isDragging = false, ptrMoved = false, lastPtr = { x: 0, y: 0 };
+    let screenShake = 0;
+
+    function getBlockPos(layer, slot) {
+      const even = layer % 2 === 0;
+      const offset = (slot - 1) * (BLK_W + 0.04);
+      const y = layer * BLK_H + BLK_H / 2;
+      return even
+        ? { x: offset, y, z: 0, rotY: 0 }
+        : { x: 0, y, z: offset, rotY: Math.PI / 2 };
+    }
+
+    function buildTower() {
+      while (towerGroup.children.length > 0) towerGroup.remove(towerGroup.children[0]);
+      state.blocks = [];
+      state.topLayer = INIT_LAYERS - 1;
+      state.topSlotsUsed = 3;
+      state.wobble = 0; state.leanX = 0; state.leanZ = 0;
+      towerGroup.rotation.set(0, 0, 0);
+
+      let id = 0;
+      for (let l = 0; l < INIT_LAYERS; l++) {
+        for (let s = 0; s < 3; s++) {
+          const mat = new THREE.MeshStandardMaterial({
+            color: WOOD_COLS[(l + s) % WOOD_COLS.length],
+            roughness: 0.65,
+            emissive: 0x000000
+          });
+          const mesh = new THREE.Mesh(blockGeo, mat);
+          const p = getBlockPos(l, s);
+          mesh.position.set(p.x, p.y, p.z);
+          mesh.rotation.y = p.rotY;
+          mesh.castShadow = true; mesh.receiveShadow = true;
+          mesh.userData.blockId = id;
+          towerGroup.add(mesh);
+          state.blocks.push({ id, layer: l, slot: s, mesh, vx: 0, vy: 0, vz: 0, vrx: 0, vry: 0 });
+          id++;
+        }
+      }
+    }
+
+    function startMatch(mode, onlineSeats = null) {
+      state.mode = mode;
+      state.onlineMode = (mode === 'online');
+      state.turn = 0;
+      state.phase = 'WAIT';
+      activePull = null;
+      buildTower();
+
+      if (onlineSeats) {
+        state.mySeat = net.mySeat;
+        state.players = onlineSeats.map(s => ({ seat: s.seat, name: s.nick, isBot: !!s.isBot }));
+      } else if (mode === 'bot') {
+        state.mySeat = 0;
+        state.players = [{ seat: 0, name: 'YOU', isBot: false }, { seat: 1, name: 'JENGA BOT', isBot: true }];
+      } else {
+        state.mySeat = 0;
+        state.players = [{ seat: 0, name: 'PLAYER 1', isBot: false }, { seat: 1, name: 'PLAYER 2', isBot: false }];
+      }
+
+      document.getElementById('modeBadge').textContent = `${mode.toUpperCase()} • 3D TOWER`;
+      document.getElementById('winnerModal').classList.remove('open');
+      updateHUD();
+      maybeTriggerBot();
+    }
+
+    function isMyTurn() {
+      if (state.phase !== 'WAIT' || window.__GAME_PAUSED) return false;
+      const p = state.players[state.turn];
+      if (!p) return false;
+      return state.onlineMode ? p.seat === state.mySeat : !p.isBot;
+    }
+
+    function updateHUD() {
+      document.getElementById('name0').textContent = state.players[0]?.name || 'P1';
+      document.getElementById('name1').textContent = state.players[1]?.name || 'P2';
+      document.getElementById('badge0').classList.toggle('active', state.turn === 0);
+      document.getElementById('badge1').classList.toggle('active', state.turn === 1);
+      const curr = state.players[state.turn];
+      document.getElementById('statusMsg').textContent = isMyTurn()
+        ? 'Your turn! Tap a lower block to pull.'
+        : `${curr?.name || 'OPPONENT'} thinking...`;
+    }
+
+    // Check if removing block b causes structural collapse
+    function checkCollapseOnRemoval(blk) {
+      const layerBlocks = state.blocks.filter(x => x.layer === blk.layer && x.id !== blk.id);
+      if (layerBlocks.length === 0) return true;
+      // Only 1 side block left (left=0 or right=2 without center=1) -> collapses!
+      if (layerBlocks.length === 1 && layerBlocks[0].slot !== 1) return true;
+      // Risk increases slightly if pulling center block from lower layers
+      const risk = blk.layer < 5 && layerBlocks.length === 1 ? 0.35 : 0.04;
+      return Math.random() < risk && state.wobble > 0.65;
+    }
+
+    function pullBlock(blockId, forcedCollapse = null) {
+      if (state.phase !== 'WAIT') return;
+      const blk = state.blocks.find(b => b.id === blockId);
+      if (!blk || blk.layer >= state.topLayer) return;
+
+      const willCollapse = forcedCollapse !== null ? forcedCollapse : checkCollapseOnRemoval(blk);
+      state.phase = 'ANIMATING';
+      sfx.slide();
+      blk.mesh.material.emissive.setHex(0x443300);
+
+      const pullDir = blk.layer % 2 === 0 ? new THREE.Vector3(0, 0, 1) : new THREE.Vector3(1, 0, 0);
+      activePull = { blk, stage: 'OUT', t: 0, startPos: blk.mesh.position.clone(), pullDir, willCollapse };
+    }
+
+    function triggerTowerCollapse(loserSeat) {
+      state.phase = 'COLLAPSED';
+      sfx.crash();
+      screenShake = 16;
+      document.getElementById('statusMsg').textContent = 'CRASH!! TOWER COLLAPSED!';
+
+      state.blocks.forEach(b => {
+        b.vx = (Math.random() - 0.5) * 0.25;
+        b.vy = Math.random() * 0.14;
+        b.vz = (Math.random() - 0.5) * 0.25;
+        b.vrx = (Math.random() - 0.5) * 0.16;
+        b.vry = (Math.random() - 0.5) * 0.16;
+      });
+
+      setTimeout(() => {
+        state.phase = 'GAME_OVER';
+        sfx.win();
+        const winner = state.players[1 - loserSeat];
+        document.getElementById('winnerTitle').textContent = `${winner.name} WINS!`;
+        document.getElementById('winnerSub').textContent = `${state.players[loserSeat].name} crashed the tower!`;
+        document.getElementById('winnerModal').classList.add('open');
+      }, 1800);
+    }
+
+    function maybeTriggerBot() {
+      const curr = state.players[state.turn];
+      if (!curr || !curr.isBot || state.phase !== 'WAIT') return;
+      if (state.onlineMode && !net.isHost) return;
+
+      setTimeout(() => {
+        if (window.__GAME_PAUSED) { maybeTriggerBot(); return; }
+        if (state.phase !== 'WAIT' || state.players[state.turn]?.seat !== curr.seat) return;
+
+        // Find safest pullable blocks
+        const candidates = state.blocks.filter(b => b.layer < state.topLayer);
+        const safe = candidates.filter(b => {
+          const rem = state.blocks.filter(x => x.layer === b.layer && x.id !== b.id);
+          return rem.length >= 2 || (rem.length === 1 && rem[0].slot === 1);
+        });
+        const pool = safe.length > 0 ? safe : candidates;
+        if (pool.length === 0) return;
+        const pick = pool[Math.floor(Math.random() * pool.length)];
+        const col = checkCollapseOnRemoval(pick);
+        if (state.onlineMode) sendWS({ type: 'JENGA_PULL', blockId: pick.id, collapse: col });
+        else pullBlock(pick.id, col);
+      }, 950);
+    }
+
+    // Raycast tap to pick block
+    const raycaster = new THREE.Raycaster();
+    const mouse = new THREE.Vector2();
+
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      isDragging = true; ptrMoved = false;
+      lastPtr = { x: e.clientX, y: e.clientY };
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!isDragging) return;
+      const dx = e.clientX - lastPtr.x, dy = e.clientY - lastPtr.y;
+      if (Math.hypot(dx, dy) > 4) ptrMoved = true;
+      lastPtr = { x: e.clientX, y: e.clientY };
+      camState.yaw -= dx * 0.007; camRotateSlider.value = Math.round(((camState.yaw % 6.28) + 6.28) % 6.28 * 100);
+      camState.pitch = Math.max(0.15, Math.min(1.2, camState.pitch + dy * 0.006));
+    });
+    window.addEventListener('pointerup', (e) => {
+      if (isDragging && !ptrMoved && isMyTurn()) {
+        mouse.x = (e.clientX / window.innerWidth) * 2 - 1;
+        mouse.y = -(e.clientY / window.innerHeight) * 2 + 1;
+        raycaster.setFromCamera(mouse, camera);
+        const hits = raycaster.intersectObjects(towerGroup.children, false);
+        if (hits.length > 0) {
+          const bid = hits[0].object.userData.blockId;
+          const blk = state.blocks.find(b => b.id === bid);
+          if (blk && blk.layer < state.topLayer) {
+            const col = checkCollapseOnRemoval(blk);
+            if (state.onlineMode) sendWS({ type: 'JENGA_PULL', blockId: bid, collapse: col });
+            else pullBlock(bid, col);
+          } else {
+            document.getElementById('statusMsg').textContent = 'Pick a block below the top layer!';
+          }
+        }
+      }
+      isDragging = false;
+    });
+    renderer.domElement.addEventListener('wheel', (e) => {
+      camState.dist = Math.max(8, Math.min(24, camState.dist + e.deltaY * 0.015));
+    }, { passive: true });
+
+    function animate() {
+      requestAnimationFrame(animate);
+      if (window.__GAME_PAUSED) { renderer.render(scene, camera); return; }
+
+      if (activePull) {
+        const a = activePull, b = a.blk;
+        if (a.stage === 'OUT') {
+          a.t += 0.04;
+          b.mesh.position.copy(a.startPos).addScaledVector(a.pullDir, a.t * 3.4);
+          if (a.t >= 1) {
+            if (a.willCollapse) {
+              activePull = null;
+              triggerTowerCollapse(state.turn);
+            } else {
+              a.stage = 'TOP'; a.t = 0; a.fromPos = b.mesh.position.clone();
+              if (state.topSlotsUsed >= 3) { state.topLayer++; state.topSlotsUsed = 0; }
+              const newSlot = state.topSlotsUsed;
+              state.topSlotsUsed++;
+              b.layer = state.topLayer; b.slot = newSlot;
+              a.dest = getBlockPos(state.topLayer, newSlot);
+            }
+          }
+        } else if (a.stage === 'TOP') {
+          a.t += 0.055;
+          const destV = new THREE.Vector3(a.dest.x, a.dest.y, a.dest.z);
+          b.mesh.position.lerpVectors(a.fromPos, destV, Math.min(1, a.t));
+          b.mesh.position.y += Math.sin(Math.min(1, a.t) * Math.PI) * 1.4;
+          b.mesh.rotation.y = a.dest.rotY;
+          if (a.t >= 1) {
+            b.mesh.position.copy(destV);
+            b.mesh.material.emissive.setHex(0x000000);
+            sfx.place();
+            state.wobble = Math.min(1, state.wobble + 0.08);
+            state.leanX = (Math.random() - 0.5) * 0.025 * state.wobble;
+            state.leanZ = (Math.random() - 0.5) * 0.025 * state.wobble;
+            activePull = null;
+            state.turn = (state.turn + 1) % 2;
+            state.phase = 'WAIT';
+            camState.targetY = Math.max(4.5, (state.topLayer * BLK_H) * 0.55);
+            updateHUD();
+            maybeTriggerBot();
+          }
+        }
+      }
+
+      if (state.phase === 'COLLAPSED') {
+        state.blocks.forEach(b => {
+          b.vy -= 0.015;
+          b.mesh.position.x += b.vx;
+          b.mesh.position.y += b.vy;
+          b.mesh.position.z += b.vz;
+          b.mesh.rotation.x += b.vrx;
+          b.mesh.rotation.y += b.vry;
+          if (b.mesh.position.y < BLK_H / 2) {
+            b.mesh.position.y = BLK_H / 2;
+            b.vy *= -0.35; b.vx *= 0.8; b.vz *= 0.8;
+          }
+        });
+      } else {
+        // Subtle tower sway
+        const now = performance.now() * 0.002;
+        towerGroup.rotation.x = state.leanX + Math.sin(now) * 0.012 * state.wobble;
+        towerGroup.rotation.z = state.leanZ + Math.cos(now * 1.3) * 0.012 * state.wobble;
+      }
+
+      const cx = Math.sin(camState.yaw) * Math.cos(camState.pitch) * camState.dist;
+      const cy = camState.targetY + Math.sin(camState.pitch) * camState.dist;
+      const cz = Math.cos(camState.yaw) * Math.cos(camState.pitch) * camState.dist;
+      camera.position.lerp(new THREE.Vector3(cx, cy, cz), 0.12);
+      if (screenShake > 0) {
+        screenShake--;
+        camera.position.x += (Math.random() - 0.5) * 0.4;
+        camera.position.y += (Math.random() - 0.5) * 0.4;
+      }
+      camera.lookAt(0, camState.targetY, 0);
+      renderer.render(scene, camera);
+    }
+
+    // Gate, Countdown & Pause
+    const gateOverlay = document.getElementById('gateOverlay'), gateStartBox = document.getElementById('gateStartBox'), gateCountdownBox = document.getElementById('gateCountdownBox'), countdownNum = document.getElementById('countdownNum');
+    let chosenMode = 'bot';
+
+    function runCountdown(cb) {
+      gateOverlay.classList.add('open'); gateStartBox.style.display = 'none'; gateCountdownBox.style.display = 'block';
+      const steps = ['3', '2', '1', 'GO!']; let i = 0;
+      const nextStep = () => {
+        countdownNum.textContent = steps[i]; countdownNum.style.animation = 'none'; void countdownNum.offsetWidth; countdownNum.style.animation = 'cdPop 0.45s steps(4)';
+        sfx.countdown(steps[i] === 'GO!');
+        i++;
+        if (i < steps.length) setTimeout(nextStep, 600);
+        else setTimeout(() => { gateOverlay.classList.remove('open'); cb(); }, 400);
+      };
+      nextStep();
+    }
+
+    document.querySelectorAll('#gateModePills .mode-pill').forEach(b => b.addEventListener('click', () => {
+      chosenMode = b.dataset.gm;
+      document.querySelectorAll('#gateModePills .mode-pill').forEach(x => x.classList.toggle('selected', x === b));
+    }));
+    document.getElementById('btnGatePlay').addEventListener('click', () => {
+      sfx.init(); runCountdown(() => startMatch(chosenMode, null));
+    });
+
+    // Online WS Client
+    function getDefaultServerURL() {
+      if (window.location.protocol === 'http:' || window.location.protocol === 'https:') {
+        const h = window.location.host;
+        if (h && !h.includes('googleusercontent') && !h.includes('about:')) return (window.location.protocol === 'https:' ? 'wss://' : 'ws://') + h;
+      }
+      return '';
+    }
+    function sendWS(obj) { if (net.ws && net.ws.readyState === WebSocket.OPEN) net.ws.send(JSON.stringify(obj)); }
+
+    function connectAndSend(payload) {
+      const url = document.getElementById('inpServer').value.trim(), st = document.getElementById('onlineStatus');
+      if (!url) { st.textContent = 'Paste your Server wss:// URL!'; return; }
+      if (net.ws) try { net.ws.close(); } catch (_) {}
+      st.textContent = 'Connecting...';
+      try {
+        const ws = new WebSocket(url); net.ws = ws;
+        ws.onopen = () => { st.textContent = 'Connected! Joining room...'; sendWS(payload); };
+        ws.onerror = () => { st.textContent = 'Connection failed. Check URL!'; };
+        ws.onmessage = (ev) => {
+          let msg; try { msg = JSON.parse(ev.data); } catch (_) { return; }
+          if (msg.type === 'PAUSE') { setPausedState(true, msg.nick || 'PLAYER', true); return; }
+          if (msg.type === 'RESUME') { setPausedState(false, null, true); return; }
+          if (msg.type === 'ERROR') { st.textContent = 'Error: ' + msg.message; return; }
+          if (msg.type === 'ROOM_UPDATE') {
+            net.roomCode = msg.code;
+            if (typeof msg.yourSeat === 'number') net.mySeat = msg.yourSeat;
+            net.isHost = (net.mySeat === msg.hostSeat);
+            st.textContent = `Room ${msg.code} (${msg.seats.length}/2 players)`;
+            document.getElementById('onlineLobbyList').innerHTML = msg.seats.map(s => `
+              <div class="setup-row"><span>🧱 ${s.nick}</span><span>${s.seat === msg.hostSeat ? 'HOST' : 'READY'}</span></div>
+            `).join('');
+            document.getElementById('btnStartOnline').style.display = (net.isHost && msg.seats.length === 2) ? 'inline-flex' : 'none';
+          }
+          if (msg.type === 'START_GAME') {
+            document.getElementById('onlineModal').classList.remove('open');
+            runCountdown(() => startMatch('online', msg.seats));
+          }
+          if (msg.type === 'JENGA_PULL') pullBlock(msg.blockId, msg.collapse);
+        };
+      } catch (_) { st.textContent = 'Invalid WebSocket URL.'; }
+    }
+
+    const onlineModal = document.getElementById('onlineModal');
+    document.getElementById('btnOnline').addEventListener('click', () => {
+      gateOverlay.classList.remove('open');
+      const def = getDefaultServerURL(), inp = document.getElementById('inpServer');
+      if (def && !inp.value) inp.value = def;
+      onlineModal.classList.add('open');
+    });
+    document.getElementById('btnCloseOnline').addEventListener('click', () => onlineModal.classList.remove('open'));
+    document.getElementById('btnCreateRoom').addEventListener('click', () => connectAndSend({ type: 'CREATE', game: 'jenga', nick: document.getElementById('inpNick').value.trim() || 'BUILDER' }));
+    document.getElementById('btnJoinRoom').addEventListener('click', () => {
+      const code = document.getElementById('inpRoom').value.trim().toUpperCase();
+      if (code.length < 4) { document.getElementById('onlineStatus').textContent = 'Enter 4-letter Room Code!'; return; }
+      connectAndSend({ type: 'JOIN', game: 'jenga', nick: document.getElementById('inpNick').value.trim() || 'BUILDER', code });
+    });
+    document.getElementById('btnStartOnline').addEventListener('click', () => sendWS({ type: 'START_GAME' }));
+    document.getElementById('btnNewGame').addEventListener('click', () => {
+      gateStartBox.style.display = 'block'; gateCountdownBox.style.display = 'none'; gateOverlay.classList.add('open');
+    });
+    document.getElementById('btnPlayAgain').addEventListener('click', () => {
+      if (state.onlineMode && net.isHost) sendWS({ type: 'START_GAME' });
+      else runCountdown(() => startMatch(chosenMode, null));
+    });
+    document.getElementById('btnSound').addEventListener('click', (e) => { sfx.enabled = !sfx.enabled; e.currentTarget.textContent = sfx.enabled ? '🔊 SFX' : '🔇 MUTE'; });
+
+    const camRotateSlider = document.getElementById('camRotateSlider');
+    camRotateSlider.addEventListener('input', () => {
+      camState.yaw = parseFloat(camRotateSlider.value) / 100;
+    });
+
+    document.getElementById('btnCam').addEventListener('click', () => { camState.yaw = 0.72; camRotateSlider.value = 72; camState.pitch = 0.42; camState.dist = 14.5; });
+
+    // Shared Pause + Main Menu + Online Pause Sync
+    window.__GAME_PAUSED = false;
+    const pauseFab = document.getElementById('pauseFab'), topMenu = document.querySelector('.hud-top');
+    const btnResumeMenu = document.getElementById('btnResumeMenu'), btnMainMenu = document.getElementById('btnMainMenu');
+    const remotePauseBanner = document.getElementById('remotePauseBanner'), remotePauseText = document.getElementById('remotePauseText'), btnRemoteResume = document.getElementById('btnRemoteResume');
+
+    function setPausedState(paused, byName = null, fromNet = false) {
+      window.__GAME_PAUSED = paused;
+      if (paused) {
+        if (fromNet && byName) { remotePauseText.textContent = `PAUSED BY ${byName}`; remotePauseBanner.classList.add('open'); topMenu.classList.remove('menu-open'); }
+        else topMenu.classList.add('menu-open');
+      } else { topMenu.classList.remove('menu-open'); remotePauseBanner.classList.remove('open'); }
+    }
+
+    pauseFab.addEventListener('click', () => {
+      const next = !window.__GAME_PAUSED; setPausedState(next, null, false);
+      if (state.onlineMode) sendWS({ type: next ? 'PAUSE' : 'RESUME' });
+    });
+    btnResumeMenu.addEventListener('click', () => { setPausedState(false, null, false); if (state.onlineMode) sendWS({ type: 'RESUME' }); });
+    btnRemoteResume.addEventListener('click', () => { setPausedState(false, null, false); if (state.onlineMode) sendWS({ type: 'RESUME' }); });
+    btnMainMenu.addEventListener('click', () => { window.location.href = '/'; });
+    topMenu.querySelectorAll('.px-btn').forEach(b => {
+      if (b.id !== 'btnResumeMenu' && b.id !== 'btnSound' && b.id !== 'btnMainMenu') b.addEventListener('click', () => setPausedState(false, null, false));
+    });
+
+    window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
+    window.addEventListener('load', () => { buildTower(); animate(); });
+  })();
+  </script>
+</body>
+</html>

@@ -85,8 +85,8 @@ function handleClientMessage(client, raw) {
   if (msg.type === 'CREATE') {
     leaveCurrentRoom(client);
     const code = makeRoomCode();
-    const game = ['ludo', 'snake', 'bomb', 'bingo', 'tennis', 'carrom', 'memory'].includes(msg.game) ? msg.game : 'ludo';
-    const maxPlayers = (game === 'bomb' || game === 'memory') ? 2 : 4;
+    const game = ['ludo', 'snake', 'bomb', 'bingo', 'tennis', 'carrom', 'memory', 'jenga', 'connect'].includes(msg.game) ? msg.game : 'ludo';
+    const maxPlayers = (game === 'bomb' || game === 'memory' || game === 'jenga' || game === 'connect') ? 2 : 4;
     const room = { code, game, maxPlayers, hostSeat: 0, started: false, teamMode: 'solo', clients: new Map(), bombPlates: {} };
     client.seat = 0; client.nick = String(msg.nick || 'PLAYER').slice(0, 12);
     client.isBot = false; client.room = room;
@@ -197,6 +197,18 @@ function handleClientMessage(client, raw) {
     return;
   }
 
+  // Cute Tile Connect
+  if (msg.type === 'CONNECT_PAIR' && room.game === 'connect') {
+    broadcastRoom(room, { type: 'CONNECT_PAIR', seat: client.seat, r1: msg.r1, c1: msg.c1, r2: msg.r2, c2: msg.c2, path: msg.path });
+    return;
+  }
+
+  // Pixel Jenga 3D
+  if (msg.type === 'JENGA_PULL' && room.game === 'jenga') {
+    broadcastRoom(room, { type: 'JENGA_PULL', seat: client.seat, blockId: parseInt(msg.blockId, 10) || 0, collapse: !!msg.collapse });
+    return;
+  }
+
   // Neon Memory 30
   if (msg.type === 'MEM_FLIP' && room.game === 'memory') {
     const idx = Math.max(0, Math.min(29, parseInt(msg.idx, 10) || 0));
@@ -241,7 +253,11 @@ const ROUTES = {
   '/carrom': 'carrom.html',
   '/carrom.html': 'carrom.html',
   '/memory': 'memory.html',
-  '/memory.html': 'memory.html'
+  '/memory.html': 'memory.html',
+  '/jenga': 'jenga.html',
+  '/jenga.html': 'jenga.html',
+  '/connect': 'connect.html',
+  '/connect.html': 'connect.html'
 };
 
 const server = http.createServer((req, res) => {

@@ -2,112 +2,237 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>PIXEL ARCADE HUB — Multiplayer Games</title>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
   <style>
-    * { box-sizing: border-box; }
+    * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+
     body {
-      margin: 0; min-height: 100vh; display: flex; align-items: center; justify-content: center;
-      padding: 20px; background: #0a0714;
+      margin: 0; min-height: 100vh;
+      padding: 16px; background: #0a0714;
       background-image:
-        radial-gradient(circle at 20% 20%, rgba(56, 189, 248, 0.16), transparent 45%),
-        radial-gradient(circle at 80% 80%, rgba(255, 208, 54, 0.14), transparent 45%);
+        radial-gradient(circle at 20% 15%, rgba(56, 189, 248, 0.16), transparent 45%),
+        radial-gradient(circle at 80% 85%, rgba(255, 208, 54, 0.14), transparent 45%);
       color: #f9f6ee; font-family: 'Silkscreen', monospace;
     }
+
     .hub {
-      max-width: 960px; width: 100%;
-      background: rgba(24, 18, 42, 0.78); backdrop-filter: blur(14px);
-      border: 3px solid #f0c456; padding: 24px;
-      box-shadow: 0 18px 48px rgba(0,0,0,0.8);
+      max-width: 780px; margin: 0 auto;
+      background: rgba(24, 18, 42, 0.8); backdrop-filter: blur(14px);
+      border: 3px solid #f0c456; padding: 20px;
+      box-shadow: 0 18px 48px rgba(0,0,0,0.85);
     }
+
     h1 {
-      font-family: 'Press Start 2P', monospace; font-size: clamp(14px, 3vw, 20px);
-      color: #ffea8a; margin: 0 0 8px 0; text-align: center;
+      font-family: 'Press Start 2P', monospace; font-size: clamp(14px, 3vw, 19px);
+      color: #ffea8a; margin: 0 0 6px 0; text-align: center;
     }
-    .sub { text-align: center; color: #b5aad1; font-size: 13px; margin-bottom: 24px; }
-    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; }
-    .card {
-      display: flex; flex-direction: column; justify-content: space-between; gap: 14px;
-      padding: 16px; background: rgba(38, 29, 64, 0.65);
-      border: 2px solid rgba(255,255,255,0.2); text-decoration: none; color: inherit;
-      transition: transform 0.12s, border-color 0.12s;
+    .sub { text-align: center; color: #b5aad1; font-size: 12px; margin-bottom: 16px; }
+
+    /* Top Search Bar */
+    .search-wrap {
+      position: relative; margin-bottom: 16px;
     }
-    .card:hover { transform: translateY(-4px); border-color: #ffea8a; }
-    .icon { font-size: 32px; }
-    .title { font-family: 'Press Start 2P', monospace; font-size: 11px; color: #ffea8a; margin: 6px 0; }
-    .desc { font-size: 12px; color: #c9bfe3; line-height: 1.45; }
-    .play-btn {
-      display: inline-block; text-align: center; padding: 10px;
-      background: linear-gradient(180deg, #ffd75e, #d48e15); color: #211000;
-      font-family: 'Press Start 2P', monospace; font-size: 10px; border: 2px solid #fff6be;
+    .search-input {
+      width: 100%; padding: 11px 14px 11px 38px;
+      background: rgba(10, 7, 20, 0.9);
+      border: 2px solid rgba(0, 229, 255, 0.5);
+      color: #ffffff; font-family: 'Silkscreen', monospace; font-size: 13px;
+      outline: none;
+    }
+    .search-input:focus {
+      border-color: #ffd036;
+      box-shadow: 0 0 14px rgba(255, 208, 54, 0.25);
+    }
+    .search-icon {
+      position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
+      font-size: 15px; pointer-events: none;
+    }
+
+    /* Clean Vertical Game List */
+    .game-list {
+      display: flex; flex-direction: column; gap: 10px;
+    }
+
+    .game-row {
+      display: flex; align-items: center; justify-content: space-between; gap: 12px;
+      padding: 12px 14px;
+      background: rgba(38, 29, 64, 0.68);
+      border: 2px solid rgba(255, 255, 255, 0.18);
+      text-decoration: none; color: inherit;
+      transition: transform 0.08s steps(2), border-color 0.12s, background 0.12s;
+    }
+    .game-row:hover {
+      transform: translateX(4px);
+      border-color: #ffea8a;
+      background: rgba(54, 42, 92, 0.85);
+    }
+
+    .row-left {
+      display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1;
+    }
+    .g-icon {
+      width: 44px; height: 44px; flex-shrink: 0;
+      display: grid; place-items: center; font-size: 24px;
+      background: rgba(14, 10, 26, 0.85);
+      border: 2px solid rgba(255, 255, 255, 0.22);
+    }
+    .g-info { min-width: 0; }
+    .g-title {
+      font-family: 'Press Start 2P', monospace; font-size: clamp(10px, 2.2vw, 12px);
+      color: #ffea8a; margin-bottom: 4px;
+    }
+    .g-desc {
+      font-size: 11px; color: #c9bfe3; line-height: 1.35;
+    }
+
+    .play-pill {
+      flex-shrink: 0; padding: 9px 12px;
+      background: linear-gradient(180deg, #ffd75e, #d48e15);
+      color: #211000; border: 2px solid #fff6be;
+      font-family: 'Press Start 2P', monospace; font-size: 10px;
+      box-shadow: 0 3px 0 #663d02;
+    }
+
+    .empty-msg {
+      display: none; text-align: center; padding: 24px; color: #a99ec9; font-size: 12px;
     }
   </style>
 </head>
 <body>
   <div class="hub">
     <h1>♛ PIXEL ARCADE HUB</h1>
-    <div class="sub">Choose a game to play Solo, VS Bots, or Online Multiplayer!</div>
-    <div class="cards">
-      <a class="card" href="/ludo">
-        <div>
-          <div class="icon">🎲</div>
-          <div class="title">PIXEL LUDO</div>
-          <div class="desc">16-bit Glassy Royal Edition with crunchy 3D dice, captures, and 2–4P Online + Bot rooms.</div>
+    <div class="sub">9 Multiplayer &amp; Bot Pixel Games</div>
+
+    <div class="search-wrap">
+      <span class="search-icon">🔍</span>
+      <input class="search-input" id="searchGames" placeholder="Search games (ludo, carrom, jenga, bingo...)" />
+    </div>
+
+    <div class="game-list" id="gameList">
+      <a class="game-row" href="/ludo" data-name="pixel ludo solo 2v2 board dice">
+        <div class="row-left">
+          <div class="g-icon">🎲</div>
+          <div class="g-info">
+            <div class="g-title">PIXEL LUDO</div>
+            <div class="g-desc">2–4P • Solo &amp; 2v2 Teams • Funny Googly Coins &amp; Shield Rule</div>
+          </div>
         </div>
-        <span class="play-btn">PLAY LUDO ▶</span>
+        <span class="play-pill">PLAY ▶</span>
       </a>
-      <a class="card" href="/snake">
-        <div>
-          <div class="icon">🐍</div>
-          <div class="title">SERPENT'S KEEP 3D</div>
-          <div class="desc">Dark 3D world with 4 unique heroes, ascending stone steps, Snake Doors, and Online + Bot rooms.</div>
+
+      <a class="game-row" href="/snake" data-name="snakes ladders 3d mystery door horror">
+        <div class="row-left">
+          <div class="g-icon">🐍</div>
+          <div class="g-info">
+            <div class="g-title">SNAKES &amp; LADDERS 3D</div>
+            <div class="g-desc">2–4P • Photo-Realistic Stone Board • Mystery Doors &amp; Horror Hiss</div>
+          </div>
         </div>
-        <span class="play-btn">PLAY 3D SNAKE ▶</span>
+        <span class="play-pill">PLAY ▶</span>
       </a>
-      <a class="card" href="/bomb">
-        <div>
-          <div class="icon">🐸💣</div>
-          <div class="title">BOMB CHIP FROG</div>
-          <div class="desc">Hide 3 bombs on 12 chips, 3 hearts each, funny frogs &amp; ragdoll explosions! VS Bot or 2P Online.</div>
+
+      <a class="game-row" href="/bomb" data-name="bomb chip frog ragdoll 2p">
+        <div class="row-left">
+          <div class="g-icon">🐸</div>
+          <div class="g-info">
+            <div class="g-title">BOMB CHIP FROG</div>
+            <div class="g-desc">2P • Hide 3 Bombs • 3 Hearts &amp; Funny Ragdoll Explosions</div>
+          </div>
         </div>
-        <span class="play-btn">PLAY BOMB CHIP ▶</span>
+        <span class="play-pill">PLAY ▶</span>
       </a>
-      <a class="card" href="/bingo">
-        <div>
-          <div class="icon">🎯</div>
-          <div class="title">PIXEL BINGO 25</div>
-          <div class="desc">Stylish 3D pixel 5×5 blocks, red crunch marks, blind opponent cards, and 2–4P Online + Bot!</div>
+
+      <a class="game-row" href="/bingo" data-name="pixel bingo 75 voice caller spinner">
+        <div class="row-left">
+          <div class="g-icon">🎯</div>
+          <div class="g-info">
+            <div class="g-title">PIXEL BINGO 75</div>
+            <div class="g-desc">2–4P • B-I-N-G-O Columns • Voice Caller &amp; Red Stamp</div>
+          </div>
         </div>
-        <span class="play-btn">PLAY BINGO ▶</span>
+        <span class="play-pill">PLAY ▶</span>
       </a>
-      <a class="card" href="/tennis">
-        <div>
-          <div class="icon">🏓</div>
-          <div class="title">TABLE TENNIS 3D</div>
-          <div class="desc">Big 3D pixel table, 4 colored bats, 1v1 &amp; 2v2 teams, top scoreboard &amp; Online + Bot!</div>
+
+      <a class="game-row" href="/tennis" data-name="table tennis 3d ping pong 1v1 2v2 bats">
+        <div class="row-left">
+          <div class="g-icon">🏓</div>
+          <div class="g-info">
+            <div class="g-title">TABLE TENNIS 3D</div>
+            <div class="g-desc">1v1 &amp; 2v2 • Top-Down 3D Table • 4 Colored Bats</div>
+          </div>
         </div>
-        <span class="play-btn">PLAY TENNIS ▶</span>
+        <span class="play-pill">PLAY ▶</span>
       </a>
-      <a class="card" href="/carrom">
-        <div>
-          <div class="icon">🎯</div>
-          <div class="title">PIXEL CARROM</div>
-          <div class="desc">Classic Carrom with 1v1, 2v2 &amp; 4P Solo, pocket blast explosions &amp; Online + Bot!</div>
+
+      <a class="game-row" href="/carrom" data-name="neon carrom board freestyle black white queen">
+        <div class="row-left">
+          <div class="g-icon">🧿</div>
+          <div class="g-info">
+            <div class="g-title">NEON CARROM</div>
+            <div class="g-desc">1v1 / 2v2 / 4P • Freestyle &amp; Black/White • Hit Sparks &amp; Blast</div>
+          </div>
         </div>
-        <span class="play-btn">PLAY CARROM ▶</span>
+        <span class="play-pill">PLAY ▶</span>
       </a>
-      <a class="card" href="/memory">
-        <div>
-          <div class="icon">🧠</div>
-          <div class="title">NEON MEMORY 30</div>
-          <div class="desc">30 random emoji cards, 3D neon flip animation, auto-remove matches &amp; Solo/Bot/Online!</div>
+
+      <a class="game-row" href="/memory" data-name="neon memory 30 cards emoji flip match">
+        <div class="row-left">
+          <div class="g-icon">🧠</div>
+          <div class="g-info">
+            <div class="g-title">NEON MEMORY 30</div>
+            <div class="g-desc">Solo / Bot / 2P • 30 Random Emoji Cards &amp; 3D Flip</div>
+          </div>
         </div>
-        <span class="play-btn">PLAY MEMORY ▶</span>
+        <span class="play-pill">PLAY ▶</span>
+      </a>
+
+      <a class="game-row" href="/jenga" data-name="pixel jenga 3d tower blocks">
+        <div class="row-left">
+          <div class="g-icon">🧱</div>
+          <div class="g-info">
+            <div class="g-title">PIXEL JENGA 3D</div>
+            <div class="g-desc">2P / Bot • 15-Layer 3D Tower • 360° Rotate Slider</div>
+          </div>
+        </div>
+        <span class="play-pill">PLAY ▶</span>
+      </a>
+
+      <a class="game-row" href="/connect" data-name="cute tile connect animal match onet">
+        <div class="row-left">
+          <div class="g-icon">🐾</div>
+          <div class="g-info">
+            <div class="g-title">CUTE TILE CONNECT</div>
+            <div class="g-desc">Solo / Bot / 2P • Cute Animal Tiles • Laser Path Match Race</div>
+          </div>
+        </div>
+        <span class="play-pill">PLAY ▶</span>
       </a>
     </div>
+
+    <div class="empty-msg" id="emptyMsg">No matching games found!</div>
   </div>
+
+  <script>
+    (() => {
+      const search = document.getElementById('searchGames');
+      const rows = Array.from(document.querySelectorAll('.game-row'));
+      const emptyMsg = document.getElementById('emptyMsg');
+
+      search.addEventListener('input', () => {
+        const q = search.value.trim().toLowerCase();
+        let shown = 0;
+        rows.forEach(r => {
+          const match = !q || r.dataset.name.includes(q) || r.textContent.toLowerCase().includes(q);
+          r.style.display = match ? 'flex' : 'none';
+          if (match) shown++;
+        });
+        emptyMsg.style.display = shown === 0 ? 'block' : 'none';
+      });
+    })();
+  </script>
 </body>
 </html>

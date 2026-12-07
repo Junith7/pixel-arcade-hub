@@ -1,0 +1,687 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>CUTE TILE CONNECT — Animal Path Match</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-deep: #0b0816;
+      --glass-bg: rgba(24, 18, 44, 0.78);
+      --neon-cyan: #00e5ff;
+      --gold: #ffd036;
+      --text-main: #f9f6ee;
+      --text-dim: #b5aad1;
+    }
+
+    * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0; padding: 0; min-height: 100%;
+      background: var(--bg-deep);
+      background-image:
+        radial-gradient(circle at 20% 15%, rgba(0, 229, 255, 0.14), transparent 45%),
+        radial-gradient(circle at 80% 80%, rgba(255, 115, 179, 0.14), transparent 45%);
+      color: var(--text-main);
+      font-family: 'Silkscreen', 'Courier New', monospace;
+      overflow-x: hidden;
+    }
+
+    .shell {
+      max-width: 740px; margin: 0 auto; padding: 10px;
+      display: flex; flex-direction: column; gap: 10px; min-height: 100vh; justify-content: center;
+    }
+
+    .glass-box {
+      background: var(--glass-bg);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 2px solid rgba(255,255,255,0.2);
+      box-shadow: inset 0 2px 0 rgba(255,255,255,0.16), 0 8px 24px rgba(0,0,0,0.65);
+    }
+
+    .pause-fab {
+      position: fixed; top: 10px; right: 10px; z-index: 45;
+      width: 38px; height: 38px; padding: 0;
+      font-size: 15px; background: rgba(24,18,44,0.9);
+      border: 2px solid #ffd036; color: #ffea8a;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.65);
+      cursor: pointer; display: grid; place-items: center;
+    }
+
+    .top-bar { display: none !important; }
+    .top-bar.menu-open {
+      display: flex !important; position: fixed !important;
+      top: 50% !important; left: 50% !important; transform: translate(-50%, -50%) !important;
+      width: min(92vw, 380px) !important; flex-direction: column !important;
+      align-items: stretch !important; gap: 14px !important; padding: 20px !important;
+      z-index: 55 !important; background: rgba(20,14,38,0.97) !important;
+      border: 3px solid #ffd036 !important;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.92), 0 0 0 9999px rgba(6,4,14,0.72) !important;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-icon { width: 28px; height: 28px; display: grid; place-items: center; background: #ff73b3; color: #240616; border: 2px solid #fff; font-size: 15px; }
+    .brand-title { font-family: 'Press Start 2P', monospace; font-size: 11px; color: #ffea8a; }
+    .brand-sub { font-size: 10px; color: var(--text-dim); margin-top: 2px; }
+    .top-actions { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+
+    .px-btn {
+      font-family: 'Silkscreen', monospace; font-weight: 700; font-size: 12px;
+      padding: 9px 12px; background: rgba(48,38,82,0.85); color: var(--text-main);
+      border: 2px solid rgba(180,165,230,0.42); box-shadow: 0 3px 0 #090612;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .px-btn.gold { background: linear-gradient(180deg, #ffd75e, #d48e15); color: #211000; border-color: #fff6be; }
+    .px-btn.cyan { background: linear-gradient(180deg, #38bdf8, #156eb8); color: #fff; border-color: #bae6fd; }
+
+    /* Score Bar */
+    .score-bar {
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; padding: 8px 12px; flex-wrap: wrap;
+    }
+    .sc-pill {
+      display: flex; align-items: center; gap: 7px; padding: 5px 10px;
+      background: rgba(12,9,26,0.8); border: 2px solid rgba(255,255,255,0.16); font-size: 11px;
+    }
+    .sc-val { font-family: 'Press Start 2P', monospace; font-size: 12px; color: #ffea8a; }
+
+    /* Board Canvas */
+    .board-stage {
+      padding: 10px; display: flex; flex-direction: column; align-items: center; gap: 8px;
+    }
+    canvas#connectCanvas {
+      width: 100%; max-width: 640px; aspect-ratio: 4 / 3;
+      display: block; cursor: pointer; touch-action: manipulation;
+    }
+    .hint-line { font-size: 11px; color: #a5f3fc; text-align: center; }
+
+    /* Gate, Countdown & Pause */
+    .gate-overlay {
+      position: fixed; inset: 0; z-index: 60; background: rgba(6,4,14,0.85); backdrop-filter: blur(10px);
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .gate-overlay.open { display: flex; }
+    .gate-card {
+      width: 100%; max-width: 390px; text-align: center; background: rgba(20,14,38,0.96);
+      border: 3px solid var(--gold); padding: 24px 20px; box-shadow: 0 18px 48px rgba(0,0,0,0.85);
+    }
+    .countdown-num { font-family: 'Press Start 2P', monospace; font-size: 64px; color: #ffea8a; text-shadow: 4px 4px 0 #4d2c00; animation: cdPop 0.5s steps(4); }
+    @keyframes cdPop { 0% { transform: scale(1.6); opacity: 0.4; } 100% { transform: scale(1); opacity: 1; } }
+
+    .remote-pause-banner {
+      position: fixed; inset: 0; z-index: 54; background: rgba(6,4,14,0.72); backdrop-filter: blur(6px);
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .remote-pause-banner.open { display: flex; }
+    .remote-pause-card { text-align: center; background: rgba(20,14,38,0.96); border: 3px solid #ffd036; padding: 22px 24px; max-width: 340px; width: 100%; }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(6,4,12,0.8); backdrop-filter: blur(6px);
+      display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box { width: 100%; max-width: 440px; background: rgba(20,14,38,0.96); border: 3px solid var(--gold); padding: 18px; }
+    .modal-title { font-family: 'Press Start 2P', monospace; font-size: 13px; color: #ffea8a; margin: 0 0 12px 0; }
+    .mode-pills { display: flex; gap: 6px; justify-content: center; margin-bottom: 14px; }
+    .mode-pill { font-family: 'Silkscreen', monospace; font-size: 11px; font-weight: 700; padding: 6px 10px; background: #100c22; color: var(--text-dim); border: 2px solid rgba(255,255,255,0.2); cursor: pointer; }
+    .mode-pill.selected { background: #ffea8a; color: #211000; border-color: #fff; }
+    .px-field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 9px; }
+    .px-field label { font-size: 11px; color: var(--text-dim); }
+    .px-input { width: 100%; padding: 7px 9px; background: rgba(8,6,18,0.9); border: 2px solid rgba(255,255,255,0.22); color: #fff; font-family: 'Silkscreen', monospace; font-size: 12px; outline: none; }
+    .online-status { padding: 8px; background: rgba(8,6,18,0.8); border: 2px solid rgba(255,255,255,0.15); font-size: 11px; color: #a5f3fc; margin-top: 8px; min-height: 32px; }
+    .setup-row { display: flex; align-items: center; justify-content: space-between; padding: 7px 9px; background: rgba(38,29,64,0.7); border: 2px solid rgba(255,255,255,0.14); font-size: 12px; margin-top: 6px; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+  <header class="top-bar glass-box">
+    <div class="brand">
+      <div class="brand-icon">🐾</div>
+      <div>
+        <div class="brand-title">CUTE TILE CONNECT</div>
+        <div class="brand-sub" id="modeBadge">VS BOT • ANIMAL MATCH</div>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button class="px-btn gold" id="btnResumeMenu">▶ RESUME</button>
+      <button class="px-btn" id="btnMainMenu">🏠 MAIN MENU</button>
+      <button class="px-btn cyan" id="btnOnline">🌐 ONLINE</button>
+      <button class="px-btn" id="btnSound">🔊 SFX</button>
+      <button class="px-btn gold" id="btnNewGame">✦ NEW / MODE</button>
+    </div>
+  </header>
+
+  <div class="shell">
+    <div class="score-bar glass-box" id="scoreBar"></div>
+    <div class="board-stage glass-box">
+      <canvas id="connectCanvas" width="480" height="360"></canvas>
+      <div class="hint-line" id="hintLine">Tap 2 matching cute animals (max 2 turns) to score!</div>
+    </div>
+  </div>
+
+  <!-- Play Gate & 3-2-1 Countdown -->
+  <div class="gate-overlay open" id="gateOverlay">
+    <div class="gate-card" id="gateStartBox">
+      <div style="font-size:36px; margin-bottom:10px;">🐶🐱🐰</div>
+      <h2 class="modal-title" style="margin-bottom:8px;">CUTE TILE CONNECT</h2>
+      <div style="font-size:12px; color:#b5aad1; margin-bottom:14px;">Race to Connect Matching Animals!</div>
+      <div class="mode-pills" id="gateModePills">
+        <button class="mode-pill selected" data-gm="bot">VS BOT</button>
+        <button class="mode-pill" data-gm="solo">SOLO</button>
+      </div>
+      <button class="px-btn gold" id="btnGatePlay" style="width:100%; justify-content:center; padding:13px; font-family:'Press Start 2P',monospace; font-size:13px;">▶ PLAY</button>
+    </div>
+    <div class="gate-card" id="gateCountdownBox" style="display:none; background:transparent; border:none; box-shadow:none;">
+      <div class="countdown-num" id="countdownNum">3</div>
+    </div>
+  </div>
+
+  <div class="remote-pause-banner" id="remotePauseBanner">
+    <div class="remote-pause-card">
+      <div style="font-size:32px; margin-bottom:8px;">⏸</div>
+      <div class="modal-title" id="remotePauseText" style="margin-bottom:14px;">PAUSED BY PLAYER</div>
+      <button class="px-btn gold" id="btnRemoteResume" style="width:100%; justify-content:center;">▶ RESUME</button>
+    </div>
+  </div>
+
+  <!-- Online Lobby Modal -->
+  <div class="modal-backdrop" id="onlineModal">
+    <div class="modal-box">
+      <h2 class="modal-title">🌐 ONLINE TILE CONNECT (2P)</h2>
+      <div class="px-field">
+        <label for="inpNick">YOUR NICKNAME</label>
+        <input class="px-input" id="inpNick" maxlength="12" value="PAWS" />
+      </div>
+      <div class="px-field">
+        <label for="inpServer">SERVER URL (AUTO-FILLED ON WEBSITE)</label>
+        <input class="px-input" id="inpServer" placeholder="wss://your-server.onrender.com" />
+      </div>
+      <div style="display:flex; gap:8px; align-items:flex-end;">
+        <div class="px-field" style="flex:1; margin-bottom:0;">
+          <label for="inpRoom">ROOM CODE</label>
+          <input class="px-input" id="inpRoom" maxlength="4" placeholder="ABCD" style="text-transform:uppercase;" />
+        </div>
+        <button class="px-btn cyan" id="btnJoinRoom">JOIN</button>
+        <button class="px-btn gold" id="btnCreateRoom">CREATE</button>
+      </div>
+      <div class="online-status" id="onlineStatus">Create or Join a 2P race room!</div>
+      <div id="onlineLobbyList"></div>
+      <div class="modal-actions">
+        <button class="px-btn" id="btnCloseOnline">CLOSE</button>
+        <button class="px-btn gold" id="btnStartOnline" style="display:none;">START RACE ▶</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Winner Modal -->
+  <div class="modal-backdrop" id="winnerModal">
+    <div class="modal-box" style="text-align:center;">
+      <div style="font-size:40px; margin-bottom:8px;">🏆</div>
+      <h2 class="modal-title" id="winnerTitle">YOU WIN!</h2>
+      <div style="font-size:12px; color:#b5aad1; margin-bottom:14px;" id="winnerSub">Scored the most animal pairs!</div>
+      <div class="modal-actions" style="justify-content:center;">
+        <button class="px-btn gold" id="btnPlayAgain">PLAY AGAIN ▶</button>
+      </div>
+    </div>
+  </div>
+
+  <button class="pause-fab" id="pauseFab" title="Menu / Pause">⏸</button>
+
+  <script>
+  (() => {
+    'use strict';
+
+    const ANIMALS = [
+      '🐶','🐱','🐰','🦊','🐻','🐼','🐨','🐯','🦁','🐮',
+      '🐷','🐸','🐵','🐔','🐧','🦉','🦄','🐝','🐢','🐙',
+      '🐬','🐳','🦋','🐞','🦆','🐘','🦒','🦓','🦘','🦔'
+    ];
+
+    const COLS = 8;
+    const ROWS = 6;
+    const PAD = 24;
+    const CELL_W = (480 - PAD * 2) / COLS;
+    const CELL_H = (360 - PAD * 2) / ROWS;
+
+    class ConnectAudio {
+      constructor() { this.ctx = null; this.enabled = true; }
+      init() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) this.ctx = new AC();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+      }
+      tone(freq, dur, type = 'square', vol = 0.11, slide = null, delay = 0) {
+        if (!this.enabled) return;
+        this.init(); if (!this.ctx) return;
+        const t = this.ctx.currentTime + delay, osc = this.ctx.createOscillator(), g = this.ctx.createGain();
+        osc.type = type; osc.frequency.setValueAtTime(freq, t);
+        if (slide) osc.frequency.exponentialRampToValueAtTime(slide, t + dur);
+        g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        osc.connect(g); g.connect(this.ctx.destination);
+        osc.start(t); osc.stop(t + dur + 0.01);
+      }
+      select() { this.tone(420, 0.04, 'triangle', 0.1, 560); }
+      connect() { this.tone(523, 0.07, 'square', 0.12, null, 0); this.tone(784, 0.11, 'square', 0.13, null, 0.05); }
+      miss() { this.tone(180, 0.08, 'sawtooth', 0.09, 120); }
+      countdown(go) { this.tone(go ? 880 : 440, go ? 0.2 : 0.1, 'square', 0.13); }
+      win() { [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.15, 'square', 0.14, null, i * 0.09)); }
+    }
+    const sfx = new ConnectAudio();
+
+    const canvas = document.getElementById('connectCanvas');
+    const ctx = canvas.getContext('2d');
+    const scoreBar = document.getElementById('scoreBar');
+    const hintLine = document.getElementById('hintLine');
+
+    let state = {
+      mode: 'bot', // 'bot' | 'solo' | 'online'
+      onlineMode: false,
+      mySeat: 0,
+      players: [],
+      grid: [], // ROWS x COLS (null or animal string)
+      selected: null, // { r, c }
+      lasers: [],     // { pts, color, life }
+      particles: [],
+      phase: 'PLAY'
+    };
+    let net = { ws: null, roomCode: null, isHost: false, mySeat: 0 };
+    let botTimer = null;
+
+    function buildRandomGrid() {
+      const pool = [...ANIMALS];
+      for (let i = pool.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [pool[i], pool[j]] = [pool[j], pool[i]];
+      }
+      const chosen = pool.slice(0, 12); // 12 distinct cute animals * 4 each = 48 tiles!
+      const flat = [];
+      chosen.forEach(a => flat.push(a, a, a, a));
+      for (let i = flat.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [flat[i], flat[j]] = [flat[j], flat[i]];
+      }
+      const g = [];
+      for (let r = 0; r < ROWS; r++) g.push(flat.slice(r * COLS, (r + 1) * COLS));
+      return g;
+    }
+
+    // Onet Pathfinding (0, 1, or 2 turns on padded (ROWS+2) x (COLS+2) grid)
+    function findConnectPath(grid, r1, c1, r2, c2) {
+      if (r1 === r2 && c1 === c2) return null;
+      if (!grid[r1][c1] || grid[r1][c1] !== grid[r2][c2]) return null;
+
+      const H = ROWS + 2, W = COLS + 2;
+      const sr = r1 + 1, sc = c1 + 1, tr = r2 + 1, tc = c2 + 1;
+      const isFree = (r, c) => (r === tr && c === tc) || (r === 0 || r === H - 1 || c === 0 || c === W - 1 || grid[r - 1][c - 1] === null);
+
+      const dirs = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+      // BFS state: { r, c, dir, turns, path }
+      const q = [];
+      const visited = new Map(); // `${r},${c},${dir}` -> minTurns
+
+      for (let d = 0; d < 4; d++) {
+        q.push({ r: sr, c: sc, dir: d, turns: 0, path: [{ r: sr, c: sc }] });
+      }
+
+      while (q.length > 0) {
+        const cur = q.shift();
+        const nr = cur.r + dirs[cur.dir][0];
+        const nc = cur.c + dirs[cur.dir][1];
+        if (nr < 0 || nr >= H || nc < 0 || nc >= W) continue;
+        if (!isFree(nr, nc)) continue;
+
+        const nextPath = [...cur.path, { r: nr, c: nc }];
+        if (nr === tr && nc === tc) {
+          return nextPath;
+        }
+
+        // Continue straight or turn
+        for (let nd = 0; nd < 4; nd++) {
+          const nt = cur.turns + (nd === cur.dir ? 0 : 1);
+          if (nt > 2) continue;
+          const key = `${nr},${nc},${nd}`;
+          if (!visited.has(key) || visited.get(key) > nt) {
+            visited.set(key, nt);
+            q.push({ r: nr, c: nc, dir: nd, turns: nt, path: nextPath });
+          }
+        }
+      }
+      return null;
+    }
+
+    function findAnyValidPair() {
+      const cells = [];
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          if (state.grid[r][c]) cells.push({ r, c, val: state.grid[r][c] });
+        }
+      }
+      for (let i = 0; i < cells.length; i++) {
+        for (let j = i + 1; j < cells.length; j++) {
+          if (cells[i].val === cells[j].val) {
+            const path = findConnectPath(state.grid, cells[i].r, cells[i].c, cells[j].r, cells[j].c);
+            if (path) return { a: cells[i], b: cells[j], path };
+          }
+        }
+      }
+      return null;
+    }
+
+    function reshuffleRemaining() {
+      const rem = [];
+      for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (state.grid[r][c]) rem.push(state.grid[r][c]);
+      for (let i = rem.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [rem[i], rem[j]] = [rem[j], rem[i]];
+      }
+      let k = 0;
+      for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (state.grid[r][c]) state.grid[r][c] = rem[k++];
+    }
+
+    function cellToXY(paddedR, paddedC) {
+      return {
+        x: PAD + (paddedC - 1 + 0.5) * CELL_W,
+        y: PAD + (paddedR - 1 + 0.5) * CELL_H
+      };
+    }
+
+    function startMatch(mode, onlineSeats = null, forcedGrid = null) {
+      if (botTimer) { clearTimeout(botTimer); botTimer = null; }
+      state.mode = mode;
+      state.onlineMode = (mode === 'online');
+      state.grid = forcedGrid || buildRandomGrid();
+      state.selected = null;
+      state.lasers = [];
+      state.particles = [];
+      state.phase = 'PLAY';
+
+      if (onlineSeats) {
+        state.mySeat = net.mySeat;
+        state.players = onlineSeats.map(s => ({ seat: s.seat, name: s.nick, score: 0 }));
+      } else if (mode === 'bot') {
+        state.mySeat = 0;
+        state.players = [{ seat: 0, name: 'YOU', score: 0 }, { seat: 1, name: 'ANIMAL BOT', score: 0 }];
+      } else {
+        state.mySeat = 0;
+        state.players = [{ seat: 0, name: 'SOLO', score: 0 }];
+      }
+
+      document.getElementById('modeBadge').textContent = `${mode.toUpperCase()} • ANIMAL CONNECT`;
+      document.getElementById('winnerModal').classList.remove('open');
+      renderScores();
+      scheduleBot();
+    }
+
+    function renderScores() {
+      let left = 0;
+      for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (state.grid[r][c]) left++;
+      scoreBar.innerHTML = state.players.map(p => `
+        <div class="sc-pill"><span>${p.name}:</span><span class="sc-val">${p.score}</span></div>
+      `).join('') + `<div class="sc-pill"><span>TILES:</span><span class="sc-val">${left}</span></div>`;
+    }
+
+    function executeConnect(seat, r1, c1, r2, c2, path) {
+      if (!state.grid[r1]?.[c1] || !state.grid[r2]?.[c2]) return;
+      state.grid[r1][c1] = null;
+      state.grid[r2][c2] = null;
+      if (state.selected && ((state.selected.r === r1 && state.selected.c === c1) || (state.selected.r === r2 && state.selected.c === c2))) {
+        state.selected = null;
+      }
+
+      const p = state.players.find(x => x.seat === seat) || state.players[0];
+      if (p) p.score += 10;
+
+      const col = seat === 0 ? '#00e5ff' : '#ff2a85';
+      state.lasers.push({ pts: path.map(pt => cellToXY(pt.r, pt.c)), color: col, life: 18 });
+      [cellToXY(r1 + 1, c1 + 1), cellToXY(r2 + 1, c2 + 1)].forEach(pt => {
+        for (let i = 0; i < 10; i++) {
+          const a = Math.random() * Math.PI * 2, spd = 1.2 + Math.random() * 2.5;
+          state.particles.push({ x: pt.x, y: pt.y, vx: Math.cos(a)*spd, vy: Math.sin(a)*spd, col: i%2===0?'#fff':col, life: 16 });
+        }
+      });
+
+      sfx.connect();
+      renderScores();
+
+      // Check win or deadlock reshuffle
+      let rem = 0;
+      for (let r = 0; r < ROWS; r++) for (let c = 0; c < COLS; c++) if (state.grid[r][c]) rem++;
+      if (rem === 0) {
+        state.phase = 'GAME_OVER';
+        sfx.win();
+        const sorted = [...state.players].sort((a, b) => b.score - a.score);
+        document.getElementById('winnerTitle').textContent = state.mode === 'solo' ? 'ALL CONNECTED!' : `${sorted[0].name} WINS!`;
+        document.getElementById('winnerSub').textContent = `Top Score: ${sorted[0].score} pts!`;
+        document.getElementById('winnerModal').classList.add('open');
+        return;
+      }
+
+      if (!findAnyValidPair()) {
+        reshuffleRemaining();
+        hintLine.textContent = 'No moves left — Reshuffled remaining animals!';
+      }
+    }
+
+    function scheduleBot() {
+      if (state.mode !== 'bot' || state.phase !== 'PLAY') return;
+      botTimer = setTimeout(() => {
+        if (window.__GAME_PAUSED) { scheduleBot(); return; }
+        if (state.phase !== 'PLAY') return;
+        const move = findAnyValidPair();
+        if (move) executeConnect(1, move.a.r, move.a.c, move.b.r, move.b.c, move.path);
+        scheduleBot();
+      }, 2400 + Math.random() * 1200);
+    }
+
+    function draw() {
+      requestAnimationFrame(draw);
+      ctx.fillStyle = '#0c081a';
+      ctx.fillRect(0, 0, 480, 360);
+
+      // Draw Tiles
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          const val = state.grid[r]?.[c];
+          if (!val) continue;
+          const x = PAD + c * CELL_W + 3;
+          const y = PAD + r * CELL_H + 3;
+          const w = CELL_W - 6;
+          const h = CELL_H - 6;
+          const isSel = state.selected && state.selected.r === r && state.selected.c === c;
+
+          ctx.fillStyle = isSel ? '#3b2466' : '#21183d';
+          ctx.fillRect(x, y, w, h);
+          ctx.strokeStyle = isSel ? '#ffd036' : 'rgba(0, 229, 255, 0.5)';
+          ctx.lineWidth = isSel ? 2.5 : 1.5;
+          ctx.strokeRect(x, y, w, h);
+
+          ctx.font = '24px sans-serif';
+          ctx.textAlign = 'center';
+          ctx.textBaseline = 'middle';
+          ctx.fillText(val, x + w / 2, y + h / 2 + 2);
+        }
+      }
+
+      // Draw Lasers
+      for (let i = state.lasers.length - 1; i >= 0; i--) {
+        const l = state.lasers[i];
+        ctx.save();
+        ctx.strokeStyle = l.color;
+        ctx.shadowColor = l.color; ctx.shadowBlur = 10;
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        l.pts.forEach((pt, idx) => idx === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y));
+        ctx.stroke();
+        ctx.restore();
+        l.life--;
+        if (l.life <= 0) state.lasers.splice(i, 1);
+      }
+
+      // Particles
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const p = state.particles[i];
+        p.x += p.vx; p.y += p.vy; p.life--;
+        ctx.fillStyle = p.col;
+        ctx.fillRect(Math.round(p.x), Math.round(p.y), 3, 3);
+        if (p.life <= 0) state.particles.splice(i, 1);
+      }
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      if (state.phase !== 'PLAY' || window.__GAME_PAUSED) return;
+      const rect = canvas.getBoundingClientRect();
+      const x = ((e.clientX - rect.left) / rect.width) * 480;
+      const y = ((e.clientY - rect.top) / rect.height) * 360;
+      const c = Math.floor((x - PAD) / CELL_W);
+      const r = Math.floor((y - PAD) / CELL_H);
+      if (r < 0 || r >= ROWS || c < 0 || c >= COLS || !state.grid[r][c]) return;
+
+      if (!state.selected) {
+        sfx.select();
+        state.selected = { r, c };
+      } else if (state.selected.r === r && state.selected.c === c) {
+        state.selected = null;
+      } else {
+        const path = findConnectPath(state.grid, state.selected.r, state.selected.c, r, c);
+        if (path) {
+          const a = state.selected;
+          state.selected = null;
+          if (state.onlineMode) {
+            sendWS({ type: 'CONNECT_PAIR', r1: a.r, c1: a.c, r2: r, c2: c, path });
+          } else {
+            executeConnect(0, a.r, a.c, r, c, path);
+          }
+        } else {
+          sfx.miss();
+          state.selected = { r, c };
+        }
+      }
+    });
+
+    // Gate, Countdown & Pause
+    const gateOverlay = document.getElementById('gateOverlay'), gateStartBox = document.getElementById('gateStartBox'), gateCountdownBox = document.getElementById('gateCountdownBox'), countdownNum = document.getElementById('countdownNum');
+    let chosenMode = 'bot';
+
+    function runCountdown(cb) {
+      gateOverlay.classList.add('open'); gateStartBox.style.display = 'none'; gateCountdownBox.style.display = 'block';
+      const steps = ['3', '2', '1', 'GO!']; let i = 0;
+      const nextStep = () => {
+        countdownNum.textContent = steps[i]; countdownNum.style.animation = 'none'; void countdownNum.offsetWidth; countdownNum.style.animation = 'cdPop 0.45s steps(4)';
+        sfx.countdown(steps[i] === 'GO!');
+        i++;
+        if (i < steps.length) setTimeout(nextStep, 600);
+        else setTimeout(() => { gateOverlay.classList.remove('open'); cb(); }, 400);
+      };
+      nextStep();
+    }
+
+    document.querySelectorAll('#gateModePills .mode-pill').forEach(b => b.addEventListener('click', () => {
+      chosenMode = b.dataset.gm;
+      document.querySelectorAll('#gateModePills .mode-pill').forEach(x => x.classList.toggle('selected', x === b));
+    }));
+    document.getElementById('btnGatePlay').addEventListener('click', () => {
+      sfx.init(); runCountdown(() => startMatch(chosenMode, null));
+    });
+
+    // Online WS Client
+    function getDefaultServerURL() {
+      if (window.location.protocol === 'http:' || window.location.protocol === 'https:') {
+        const h = window.location.host;
+        if (h && !h.includes('googleusercontent') && !h.includes('about:')) return (window.location.protocol === 'https:' ? 'wss://' : 'ws://') + h;
+      }
+      return '';
+    }
+    function sendWS(obj) { if (net.ws && net.ws.readyState === WebSocket.OPEN) net.ws.send(JSON.stringify(obj)); }
+
+    function connectAndSend(payload) {
+      const url = document.getElementById('inpServer').value.trim(), st = document.getElementById('onlineStatus');
+      if (!url) { st.textContent = 'Paste your Server wss:// URL!'; return; }
+      if (net.ws) try { net.ws.close(); } catch (_) {}
+      st.textContent = 'Connecting...';
+      try {
+        const ws = new WebSocket(url); net.ws = ws;
+        ws.onopen = () => { st.textContent = 'Connected! Joining room...'; sendWS(payload); };
+        ws.onerror = () => { st.textContent = 'Connection failed. Check URL!'; };
+        ws.onmessage = (ev) => {
+          let msg; try { msg = JSON.parse(ev.data); } catch (_) { return; }
+          if (msg.type === 'PAUSE') { setPausedState(true, msg.nick || 'PLAYER', true); return; }
+          if (msg.type === 'RESUME') { setPausedState(false, null, true); return; }
+          if (msg.type === 'ERROR') { st.textContent = 'Error: ' + msg.message; return; }
+          if (msg.type === 'ROOM_UPDATE') {
+            net.roomCode = msg.code;
+            if (typeof msg.yourSeat === 'number') net.mySeat = msg.yourSeat;
+            net.isHost = (net.mySeat === msg.hostSeat);
+            st.textContent = `Room ${msg.code} (${msg.seats.length}/2 players)`;
+            document.getElementById('onlineLobbyList').innerHTML = msg.seats.map(s => `
+              <div class="setup-row"><span>🐾 ${s.nick}</span><span>${s.seat === msg.hostSeat ? 'HOST' : 'READY'}</span></div>
+            `).join('');
+            document.getElementById('btnStartOnline').style.display = (net.isHost && msg.seats.length === 2) ? 'inline-flex' : 'none';
+          }
+          if (msg.type === 'START_GAME') {
+            document.getElementById('onlineModal').classList.remove('open');
+            runCountdown(() => startMatch('online', msg.seats, msg.boardData));
+          }
+          if (msg.type === 'CONNECT_PAIR') executeConnect(msg.seat, msg.r1, msg.c1, msg.r2, msg.c2, msg.path);
+        };
+      } catch (_) { st.textContent = 'Invalid WebSocket URL.'; }
+    }
+
+    const onlineModal = document.getElementById('onlineModal');
+    document.getElementById('btnOnline').addEventListener('click', () => {
+      gateOverlay.classList.remove('open');
+      const def = getDefaultServerURL(), inp = document.getElementById('inpServer');
+      if (def && !inp.value) inp.value = def;
+      onlineModal.classList.add('open');
+    });
+    document.getElementById('btnCloseOnline').addEventListener('click', () => onlineModal.classList.remove('open'));
+    document.getElementById('btnCreateRoom').addEventListener('click', () => connectAndSend({ type: 'CREATE', game: 'connect', nick: document.getElementById('inpNick').value.trim() || 'PAWS' }));
+    document.getElementById('btnJoinRoom').addEventListener('click', () => {
+      const code = document.getElementById('inpRoom').value.trim().toUpperCase();
+      if (code.length < 4) { document.getElementById('onlineStatus').textContent = 'Enter 4-letter Room Code!'; return; }
+      connectAndSend({ type: 'JOIN', game: 'connect', nick: document.getElementById('inpNick').value.trim() || 'PAWS', code });
+    });
+    document.getElementById('btnStartOnline').addEventListener('click', () => sendWS({ type: 'START_GAME', boardData: buildRandomGrid() }));
+    document.getElementById('btnNewGame').addEventListener('click', () => {
+      gateStartBox.style.display = 'block'; gateCountdownBox.style.display = 'none'; gateOverlay.classList.add('open');
+    });
+    document.getElementById('btnPlayAgain').addEventListener('click', () => {
+      if (state.onlineMode && net.isHost) sendWS({ type: 'START_GAME', boardData: buildRandomGrid() });
+      else runCountdown(() => startMatch(chosenMode, null));
+    });
+    document.getElementById('btnSound').addEventListener('click', (e) => { sfx.enabled = !sfx.enabled; e.currentTarget.textContent = sfx.enabled ? '🔊 SFX' : '🔇 MUTE'; });
+
+    // Shared Pause + Main Menu + Online Pause Sync
+    window.__GAME_PAUSED = false;
+    const pauseFab = document.getElementById('pauseFab'), topMenu = document.querySelector('.top-bar');
+    const btnResumeMenu = document.getElementById('btnResumeMenu'), btnMainMenu = document.getElementById('btnMainMenu');
+    const remotePauseBanner = document.getElementById('remotePauseBanner'), remotePauseText = document.getElementById('remotePauseText'), btnRemoteResume = document.getElementById('btnRemoteResume');
+
+    function setPausedState(paused, byName = null, fromNet = false) {
+      window.__GAME_PAUSED = paused;
+      if (paused) {
+        if (fromNet && byName) { remotePauseText.textContent = `PAUSED BY ${byName}`; remotePauseBanner.classList.add('open'); topMenu.classList.remove('menu-open'); }
+        else topMenu.classList.add('menu-open');
+      } else { topMenu.classList.remove('menu-open'); remotePauseBanner.classList.remove('open'); }
+    }
+
+    pauseFab.addEventListener('click', () => {
+      const next = !window.__GAME_PAUSED; setPausedState(next, null, false);
+      if (state.onlineMode) sendWS({ type: next ? 'PAUSE' : 'RESUME' });
+    });
+    btnResumeMenu.addEventListener('click', () => { setPausedState(false, null, false); if (state.onlineMode) sendWS({ type: 'RESUME' }); });
+    btnRemoteResume.addEventListener('click', () => { setPausedState(false, null, false); if (state.onlineMode) sendWS({ type: 'RESUME' }); });
+    btnMainMenu.addEventListener('click', () => { window.location.href = '/'; });
+    topMenu.querySelectorAll('.px-btn').forEach(b => {
+      if (b.id !== 'btnResumeMenu' && b.id !== 'btnSound' && b.id !== 'btnMainMenu') b.addEventListener('click', () => setPausedState(false, null, false));
+    });
+
+    window.addEventListener('load', () => { state.grid = buildRandomGrid(); requestAnimationFrame(draw); });
+  })();
+  </script>
+</body>
+</html>
