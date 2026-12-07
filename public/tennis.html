@@ -1,0 +1,708 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>PIXEL TABLE TENNIS 3D — 1v1 &amp; 2v2 Arena</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    :root {
+      --bg-void: #07050f;
+      --glass-bg: rgba(18, 13, 34, 0.75);
+      --glass-border: rgba(255, 255, 255, 0.2);
+      --gold: #ffd036;
+      --text-main: #f9f6ee;
+      --text-dim: #a89cc8;
+    }
+
+    * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: var(--bg-void); color: var(--text-main);
+      font-family: 'Silkscreen', 'Courier New', monospace;
+    }
+
+    #viewport3d { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1; touch-action: none; }
+
+    .glass-panel {
+      background: var(--glass-bg);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 2px solid var(--glass-border);
+      box-shadow: inset 0 2px 0 rgba(255,255,255,0.16), 0 8px 28px rgba(0,0,0,0.75);
+    }
+
+    .hud-top {
+      position: fixed; top: 10px; left: 10px; right: 10px; z-index: 10;
+      display: flex; align-items: center; justify-content: space-between;
+      gap: 8px; padding: 8px 12px;
+    }
+
+    .brand { display: flex; align-items: center; gap: 8px; }
+    .brand-icon {
+      width: 28px; height: 28px; display: grid; place-items: center;
+      background: linear-gradient(180deg, #ff5c74, #a81028); border: 2px solid #ffd1d9; font-size: 15px;
+    }
+    .brand-title { font-family: 'Press Start 2P', monospace; font-size: clamp(10px, 2vw, 13px); color: #ffea8a; }
+    .brand-sub { font-size: 10px; color: var(--text-dim); margin-top: 2px; }
+    .top-btns { display: flex; gap: 6px; flex-wrap: wrap; }
+
+    .px-btn {
+      font-family: 'Silkscreen', monospace; font-weight: 700; font-size: 11px;
+      padding: 6px 10px; background: rgba(44,34,74,0.82); color: var(--text-main);
+      border: 2px solid rgba(180,165,230,0.38); box-shadow: inset 0 2px 0 rgba(255,255,255,0.18), 0 3px 0 #090612;
+      cursor: pointer; display: inline-flex; align-items: center; gap: 5px; white-space: nowrap;
+    }
+    .px-btn:hover:not(:disabled) { background: rgba(66,52,108,0.92); border-color: #fff; }
+    .px-btn:active:not(:disabled) { transform: translateY(2px); }
+    .px-btn.gold { background: linear-gradient(180deg, #ffd75e, #d48e15); color: #211000; border-color: #fff6be; }
+    .px-btn.cyan { background: linear-gradient(180deg, #38bdf8, #156eb8); color: #fff; border-color: #bae6fd; }
+
+    /* Top Scoreboard Card */
+    .score-card {
+      position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%); z-index: 10;
+      display: flex; align-items: center; gap: 10px; padding: 5px 12px;
+      border-color: rgba(255, 208, 54, 0.55);
+    }
+
+    .team-score {
+      display: flex; align-items: center; gap: 8px;
+    }
+    .team-dots { display: flex; gap: 4px; }
+    .t-dot { width: 10px; height: 10px; border: 1px solid #fff; }
+    .score-num {
+      font-family: 'Press Start 2P', monospace; font-size: 15px; color: #ffea8a;
+      min-width: 26px; text-align: center;
+    }
+    .vs-tag { font-family: 'Press Start 2P', monospace; font-size: 10px; color: var(--text-dim); }
+
+    .hint-bar {
+      position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%); z-index: 10;
+      padding: 6px 14px; font-size: 11px; color: #a5f3fc; pointer-events: none; white-space: nowrap;
+    }
+
+    /* Play Gate & Countdown */
+    .gate-overlay {
+      position: fixed; inset: 0; z-index: 60; background: rgba(8,5,16,0.84); backdrop-filter: blur(10px);
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .gate-overlay.open { display: flex; }
+    .gate-card {
+      width: 100%; max-width: 390px; text-align: center; background: rgba(24,18,44,0.94);
+      border: 3px solid var(--gold); padding: 24px 20px; box-shadow: 0 18px 48px rgba(0,0,0,0.85);
+    }
+    .countdown-num { font-family: 'Press Start 2P', monospace; font-size: 64px; color: #ffea8a; text-shadow: 4px 4px 0 #592e00; animation: cdPop 0.5s steps(4); }
+    @keyframes cdPop { 0% { transform: scale(1.6); opacity: 0.4; } 100% { transform: scale(1); opacity: 1; } }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(4,2,10,0.8); backdrop-filter: blur(6px);
+      display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box { width: 100%; max-width: 440px; background: rgba(18,13,34,0.95); border: 3px solid var(--gold); padding: 18px; }
+    .modal-title { font-family: 'Press Start 2P', monospace; font-size: 13px; color: #ffea8a; margin: 0 0 12px 0; }
+    .mode-pills { display: flex; gap: 6px; justify-content: center; margin-bottom: 14px; }
+    .mode-pill { font-family: 'Silkscreen', monospace; font-size: 11px; font-weight: 700; padding: 6px 10px; background: #120d20; color: var(--text-dim); border: 2px solid rgba(255,255,255,0.2); cursor: pointer; }
+    .mode-pill.selected { background: #ffea8a; color: #1f1200; border-color: #fff; }
+    .px-field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 9px; }
+    .px-field label { font-size: 11px; color: var(--text-dim); }
+    .px-input { width: 100%; padding: 7px 9px; background: rgba(10,7,18,0.9); border: 2px solid rgba(255,255,255,0.22); color: #fff; font-family: 'Silkscreen', monospace; font-size: 12px; outline: none; }
+    .online-status { padding: 8px; background: rgba(10,7,18,0.8); border: 2px solid rgba(255,255,255,0.15); font-size: 11px; color: #a5f3fc; margin-top: 8px; min-height: 32px; }
+    .setup-row { display: flex; align-items: center; justify-content: space-between; padding: 7px 9px; background: rgba(38,29,64,0.7); border: 2px solid rgba(255,255,255,0.14); font-size: 12px; margin-top: 6px; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  
+    /* Corner Pause Button & Full-Screen Pause Menu */
+    .pause-fab {
+      position: fixed; top: 10px; right: 10px; z-index: 45;
+      width: 38px; height: 38px; padding: 0; justify-content: center;
+      font-size: 15px; background: rgba(24, 18, 44, 0.85);
+      border: 2px solid #ffd036; color: #ffea8a;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.65);
+      cursor: pointer; display: grid; place-items: center;
+    }
+    .top-bar, .hud-top {
+      display: none !important;
+    }
+    .top-bar.menu-open, .hud-top.menu-open {
+      display: flex !important;
+      position: fixed !important;
+      top: 50% !important; left: 50% !important; right: auto !important;
+      transform: translate(-50%, -50%) !important;
+      width: min(92vw, 380px) !important;
+      flex-direction: column !important;
+      align-items: stretch !important;
+      gap: 14px !important;
+      padding: 20px !important;
+      z-index: 55 !important;
+      background: rgba(20, 14, 38, 0.96) !important;
+      border: 3px solid #ffd036 !important;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.92), 0 0 0 9999px rgba(6,4,14,0.72) !important;
+    }
+    .top-bar.menu-open .top-actions, .hud-top.menu-open .top-btns {
+      flex-direction: column !important;
+      width: 100% !important;
+      gap: 8px !important;
+    }
+    .top-bar.menu-open .px-btn, .hud-top.menu-open .px-btn {
+      width: 100% !important;
+      justify-content: center !important;
+      padding: 10px 12px !important;
+      font-size: 12px !important;
+    }
+
+  </style>
+</head>
+<body>
+  <div id="viewport3d"></div>
+
+  <header class="hud-top glass-panel">
+    <div class="brand">
+      <div class="brand-icon">🏓</div>
+      <div>
+        <div class="brand-title">PIXEL TABLE TENNIS 3D</div>
+        <div class="brand-sub" id="modeBadge">1 vs 1 • 4-COLOR BATS</div>
+      </div>
+    </div>
+    <div class="top-btns">
+      <button class="px-btn gold" id="btnResumeMenu">▶ RESUME</button>
+      <button class="px-btn cyan" id="btnOnline">🌐 ONLINE</button>
+      <button class="px-btn" id="btnSound">🔊 SFX</button>
+      <button class="px-btn gold" id="btnNewGame">✦ MODE</button>
+    </div>
+  </header>
+
+  <div class="score-card glass-panel">
+    <div class="team-score">
+      <div class="team-dots">
+        <span class="t-dot" style="background:#ff3b56;"></span>
+        <span class="t-dot" id="dotA2" style="background:#ffd036; display:none;"></span>
+      </div>
+      <span style="font-size:11px;">TEAM A</span>
+      <span class="score-num" id="scoreA">0</span>
+    </div>
+    <span class="vs-tag">VS (7)</span>
+    <div class="team-score">
+      <span class="score-num" id="scoreB">0</span>
+      <span style="font-size:11px;">TEAM B</span>
+      <div class="team-dots">
+        <span class="t-dot" style="background:#20e386;"></span>
+        <span class="t-dot" id="dotB2" style="background:#3ea6ff; display:none;"></span>
+      </div>
+    </div>
+  </div>
+
+  
+
+  <!-- Play Gate & 3-2-1 Countdown -->
+  <div class="gate-overlay open" id="gateOverlay">
+    <div class="gate-card" id="gateStartBox">
+      <div style="font-size:36px; margin-bottom:10px;">🏓</div>
+      <h2 class="modal-title" style="margin-bottom:8px;">TABLE TENNIS 3D</h2>
+      <div style="font-size:12px; color:#b5aad1; margin-bottom:14px;">Big 3D Pixel Table • 4 Colored Bats</div>
+      <div class="mode-pills" id="gateModePills">
+        <button class="mode-pill selected" data-tm="1v1">1 vs 1</button>
+        <button class="mode-pill" data-tm="2v2">2 vs 2 (4P)</button>
+      </div>
+      <button class="px-btn gold" id="btnGatePlay" style="width:100%; justify-content:center; padding:13px; font-family:'Press Start 2P',monospace; font-size:13px;">▶ PLAY</button>
+    </div>
+    <div class="gate-card" id="gateCountdownBox" style="display:none; background:transparent; border:none; box-shadow:none;">
+      <div class="countdown-num" id="countdownNum">3</div>
+    </div>
+  </div>
+
+  <!-- Online + Bot Lobby Modal -->
+  <div class="modal-backdrop" id="onlineModal">
+    <div class="modal-box">
+      <h2 class="modal-title">🌐 ONLINE TABLE TENNIS</h2>
+      <div class="px-field">
+        <label for="inpNick">YOUR NICKNAME</label>
+        <input class="px-input" id="inpNick" maxlength="12" value="PADDLER" />
+      </div>
+      <div class="px-field">
+        <label for="inpServer">SERVER URL (AUTO-FILLED ON WEBSITE)</label>
+        <input class="px-input" id="inpServer" placeholder="wss://your-server.onrender.com" />
+      </div>
+      <div style="display:flex; gap:8px; align-items:flex-end;">
+        <div class="px-field" style="flex:1; margin-bottom:0;">
+          <label for="inpRoom">ROOM CODE</label>
+          <input class="px-input" id="inpRoom" maxlength="4" placeholder="ABCD" style="text-transform:uppercase;" />
+        </div>
+        <button class="px-btn cyan" id="btnJoinRoom">JOIN</button>
+        <button class="px-btn gold" id="btnCreateRoom">CREATE</button>
+      </div>
+      <div class="online-status" id="onlineStatus">Create a room, add Bots (up to 4P), and play!</div>
+      <div id="onlineLobbyList"></div>
+      <div class="modal-actions">
+        <button class="px-btn cyan" id="btnAddBot" style="display:none;">🤖 + ADD BOT</button>
+        <button class="px-btn" id="btnCloseOnline">CLOSE</button>
+        <button class="px-btn gold" id="btnStartOnline" style="display:none;">START MATCH ▶</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Winner Modal -->
+  <div class="modal-backdrop" id="winnerModal">
+    <div class="modal-box" style="text-align:center;">
+      <div style="font-size:40px; margin-bottom:8px;">🏆</div>
+      <h2 class="modal-title" id="winnerTitle">TEAM A WINS!</h2>
+      <div style="font-size:12px; color:#b5aad1; margin-bottom:14px;" id="winnerSub">First to 7 points!</div>
+      <div class="modal-actions" style="justify-content:center;">
+        <button class="px-btn gold" id="btnPlayAgain">PLAY AGAIN ▶</button>
+      </div>
+    </div>
+  </div>
+
+  <button class="pause-fab" id="pauseFab" title="Menu / Pause">⏸</button>
+
+  <script>
+  (() => {
+    'use strict';
+
+    const WIN_SCORE = 7;
+    const TABLE_W = 14;
+    const TABLE_L = 24;
+
+    const BAT_DEFS = [
+      { seat: 0, name: 'RED',    color: 0xff3b56, team: 0, sideZ: 1,  baseX: -2.6 },
+      { seat: 1, name: 'GREEN',  color: 0x20e386, team: 1, sideZ: -1, baseX: 2.6 },
+      { seat: 2, name: 'YELLOW', color: 0xffd036, team: 0, sideZ: 1,  baseX: 2.6 },
+      { seat: 3, name: 'BLUE',   color: 0x3ea6ff, team: 1, sideZ: -1, baseX: -2.6 }
+    ];
+
+    class PongAudio {
+      constructor() { this.ctx = null; this.enabled = true; }
+      init() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) this.ctx = new AC();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+      }
+      tone(freq, dur, type = 'square', vol = 0.11, slide = null) {
+        if (!this.enabled) return;
+        this.init(); if (!this.ctx) return;
+        const t = this.ctx.currentTime, osc = this.ctx.createOscillator(), g = this.ctx.createGain();
+        osc.type = type; osc.frequency.setValueAtTime(freq, t);
+        if (slide) osc.frequency.exponentialRampToValueAtTime(slide, t + dur);
+        g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        osc.connect(g); g.connect(this.ctx.destination);
+        osc.start(t); osc.stop(t + dur + 0.01);
+      }
+      hit(pitch = 1) { this.tone(440 * pitch, 0.06, 'square', 0.13, 620 * pitch); }
+      bounce() { this.tone(240, 0.04, 'triangle', 0.09, 180); }
+      point() { this.tone(523, 0.12, 'square', 0.14, 784); }
+      countdown(go) { this.tone(go ? 880 : 440, go ? 0.2 : 0.1, 'square', 0.13); }
+      win() { [523, 659, 784, 1046].forEach((f, i) => setTimeout(() => this.tone(f, 0.14, 'square', 0.14), i * 90)); }
+    }
+    const sfx = new PongAudio();
+
+    // Three.js 3D Pixel Table Tennis Arena
+    const container = document.getElementById('viewport3d');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x07050f);
+    scene.fog = new THREE.FogExp2(0x07050f, 0.018);
+
+    const camera = new THREE.PerspectiveCamera(48, window.innerWidth / window.innerHeight, 0.1, 160);
+    function fitTopDownCamera(sideZ = 1) {
+      const aspect = window.innerWidth / Math.max(1, window.innerHeight);
+      const tanHalf = Math.tan(THREE.MathUtils.degToRad(48 / 2));
+      const hForLength = 15.2 / tanHalf;
+      const hForWidth = 9.2 / (tanHalf * aspect);
+      const h = Math.max(hForLength, hForWidth);
+      camera.up.set(0, 0, sideZ < 0 ? 1 : -1);
+      camera.position.set(0, h, sideZ < 0 ? -1.5 : 1.5);
+      camera.lookAt(0, 0, 0);
+    }
+    fitTopDownCamera(1);
+
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    container.appendChild(renderer.domElement);
+
+    scene.add(new THREE.AmbientLight(0x52467a, 0.95));
+    const dirLight = new THREE.DirectionalLight(0xfff1d6, 1.2);
+    dirLight.position.set(10, 22, 12); dirLight.castShadow = true; scene.add(dirLight);
+    const rimA = new THREE.PointLight(0xff3b56, 0.8, 35); rimA.position.set(0, 6, 14); scene.add(rimA);
+    const rimB = new THREE.PointLight(0x20e386, 0.8, 35); rimB.position.set(0, 6, -14); scene.add(rimB);
+
+    // Big 3D Table
+    const tableGroup = new THREE.Group();
+    const topMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(TABLE_W, 0.7, TABLE_L),
+      new THREE.MeshStandardMaterial({ color: 0x0f3b2e, roughness: 0.55, metalness: 0.1 })
+    );
+    topMesh.position.y = -0.35; topMesh.receiveShadow = true; tableGroup.add(topMesh);
+
+    // Crisp White Pixel Borders & Center Line
+    const lineMat = new THREE.MeshBasicMaterial({ color: 0xf4f1de });
+    const sideL = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.04, TABLE_L), lineMat); sideL.position.set(-TABLE_W/2 + 0.1, 0.02, 0);
+    const sideR = sideL.clone(); sideR.position.x = TABLE_W/2 - 0.1;
+    const endN = new THREE.Mesh(new THREE.BoxGeometry(TABLE_W, 0.04, 0.18), lineMat); endN.position.set(0, 0.02, TABLE_L/2 - 0.1);
+    const endF = endN.clone(); endF.position.z = -TABLE_L/2 + 0.1;
+    const midLine = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.04, TABLE_L), new THREE.MeshBasicMaterial({ color: 0xffd036 })); midLine.position.y = 0.02;
+    tableGroup.add(sideL, sideR, endN, endF, midLine);
+
+    // 3D Pixel Net
+    const netMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(TABLE_W + 0.8, 0.9, 0.16),
+      new THREE.MeshStandardMaterial({ color: 0x261d3d, transparent: true, opacity: 0.75 })
+    );
+    netMesh.position.y = 0.45;
+    const netTop = new THREE.Mesh(new THREE.BoxGeometry(TABLE_W + 0.8, 0.14, 0.2), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    netTop.position.y = 0.92;
+    tableGroup.add(netMesh, netTop);
+    scene.add(tableGroup);
+
+    // Build 3D Pixel Table Tennis Bat (Paddle only!)
+    function createPixelBat(colorHex) {
+      const g = new THREE.Group();
+      const rubberMat = new THREE.MeshStandardMaterial({ color: colorHex, emissive: colorHex, emissiveIntensity: 0.22, roughness: 0.4 });
+      const woodMat = new THREE.MeshStandardMaterial({ color: 0xc98a4b, roughness: 0.75 });
+      const edgeMat = new THREE.MeshStandardMaterial({ color: 0x1a1229, roughness: 0.8 });
+
+      // Wide pixel paddle face
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(3.4, 2.0, 0.38), rubberMat);
+      blade.position.y = 1.1; blade.castShadow = true;
+      const rim = new THREE.Mesh(new THREE.BoxGeometry(3.55, 2.15, 0.24), edgeMat);
+      rim.position.y = 1.1;
+      // Handle
+      const handle = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.95, 0.34), woodMat);
+      handle.position.y = 0.05;
+      g.add(rim, blade, handle);
+      return g;
+    }
+
+    // Glowing Pixel Ping-Pong Ball
+    const ballMesh = new THREE.Mesh(
+      new THREE.BoxGeometry(0.48, 0.48, 0.48),
+      new THREE.MeshStandardMaterial({ color: 0xfff59e, emissive: 0xffd036, emissiveIntensity: 0.6 })
+    );
+    ballMesh.castShadow = true;
+    scene.add(ballMesh);
+
+    let state = {
+      teamMode: '1v1',
+      onlineMode: false,
+      mySeat: 0,
+      playing: false,
+      scoreA: 0,
+      scoreB: 0,
+      bats: [],
+      ball: { x: 0, y: 1.2, z: 0, vx: 0.14, vy: 0.08, vz: 0.22 }
+    };
+    let net = { ws: null, roomCode: null, isHost: false, mySeat: 0 };
+    let keys = { left: false, right: false };
+    let netSyncTick = 0;
+
+    const gateOverlay = document.getElementById('gateOverlay');
+    const gateStartBox = document.getElementById('gateStartBox');
+    const gateCountdownBox = document.getElementById('gateCountdownBox');
+    const countdownNum = document.getElementById('countdownNum');
+
+    function runCountdown(cb) {
+      gateOverlay.classList.add('open');
+      gateStartBox.style.display = 'none';
+      gateCountdownBox.style.display = 'block';
+      const steps = ['3', '2', '1', 'GO!'];
+      let i = 0;
+      const nextStep = () => {
+        countdownNum.textContent = steps[i];
+        countdownNum.style.animation = 'none'; void countdownNum.offsetWidth;
+        countdownNum.style.animation = 'cdPop 0.45s steps(4)';
+        sfx.countdown(steps[i] === 'GO!');
+        i++;
+        if (i < steps.length) setTimeout(nextStep, 600);
+        else setTimeout(() => { gateOverlay.classList.remove('open'); cb(); }, 400);
+      };
+      nextStep();
+    }
+
+    function setupMatch(mode, onlineSeats = null) {
+      state.bats.forEach(b => scene.remove(b.mesh));
+      state.bats = [];
+      state.teamMode = mode;
+      state.scoreA = 0; state.scoreB = 0;
+      state.playing = false;
+      updateScoreUI();
+
+      document.getElementById('modeBadge').textContent = `${mode.toUpperCase()} • 4-COLOR BATS`;
+      document.getElementById('dotA2').style.display = mode === '2v2' ? 'inline-block' : 'none';
+      document.getElementById('dotB2').style.display = mode === '2v2' ? 'inline-block' : 'none';
+
+      const activeSeats = mode === '2v2' ? [0, 1, 2, 3] : [0, 1];
+      activeSeats.forEach(seat => {
+        const def = BAT_DEFS[seat];
+        const mesh = createPixelBat(def.color);
+        const startX = mode === '1v1' ? 0 : def.baseX;
+        const startZ = def.sideZ * (TABLE_L / 2 - 1.1);
+        mesh.position.set(startX, 0.2, startZ);
+        scene.add(mesh);
+
+        let isHuman = false;
+        let isBot = true;
+        if (onlineSeats) {
+          const s = onlineSeats.find(x => x.seat === seat);
+          isHuman = s && !s.isBot && s.seat === net.mySeat;
+          isBot = !s || s.isBot;
+        } else {
+          isHuman = (seat === 0);
+          isBot = !isHuman;
+        }
+        state.bats.push({ seat, team: def.team, sideZ: def.sideZ, mesh, isHuman, isBot, targetX: startX });
+      });
+
+      // Position camera behind player's side
+      const myBat = state.bats.find(b => b.isHuman) || state.bats[0];
+      fitTopDownCamera(myBat ? myBat.sideZ : 1);
+
+      resetBall(1);
+      document.getElementById('winnerModal').classList.remove('open');
+      runCountdown(() => { state.playing = true; });
+    }
+
+    function resetBall(dirZ) {
+      state.ball = {
+        x: (Math.random() - 0.5) * 3,
+        y: 1.5,
+        z: 0,
+        vx: (Math.random() - 0.5) * 0.09,
+        vy: 0.07,
+        vz: dirZ * 0.15
+      };
+      ballMesh.position.set(state.ball.x, state.ball.y, state.ball.z);
+    }
+
+    function updateScoreUI() {
+      document.getElementById('scoreA').textContent = state.scoreA;
+      document.getElementById('scoreB').textContent = state.scoreB;
+    }
+
+    function checkWin() {
+      if (state.scoreA >= WIN_SCORE || state.scoreB >= WIN_SCORE) {
+        state.playing = false;
+        sfx.win();
+        const winner = state.scoreA >= WIN_SCORE ? 'TEAM A (RED/YEL)' : 'TEAM B (GRN/BLU)';
+        document.getElementById('winnerTitle').textContent = `${winner} WINS!`;
+        document.getElementById('winnerModal').classList.add('open');
+      }
+    }
+
+    function animate() {
+      requestAnimationFrame(animate);
+
+      // Local input for human bat
+      const myBat = state.bats.find(b => b.isHuman);
+      if (myBat && state.playing) {
+        const dir = myBat.sideZ > 0 ? 1 : -1;
+        if (keys.left) myBat.targetX -= 0.28 * dir;
+        if (keys.right) myBat.targetX += 0.28 * dir;
+        myBat.targetX = Math.max(-TABLE_W/2 + 1.3, Math.min(TABLE_W/2 - 1.3, myBat.targetX));
+        myBat.mesh.position.x += (myBat.targetX - myBat.mesh.position.x) * 0.35;
+
+        if (state.onlineMode && netSyncTick % 2 === 0) {
+          sendWS({ type: 'TT_PADDLE', x: myBat.mesh.position.x });
+        }
+      }
+
+      // Bot AI
+      if (state.playing && (!state.onlineMode || net.isHost)) {
+        state.bats.forEach(b => {
+          if (!b.isBot) return;
+          let aimX = state.ball.x;
+          if (state.teamMode === '2v2') {
+            const def = BAT_DEFS[b.seat];
+            aimX = Math.max(def.baseX < 0 ? -TABLE_W/2 + 1.3 : -0.5, Math.min(def.baseX > 0 ? TABLE_W/2 - 1.3 : 0.5, state.ball.x));
+          }
+          b.mesh.position.x += (aimX - b.mesh.position.x) * 0.072;
+        });
+
+        // Ball Physics
+        const ball = state.ball;
+        ball.x += ball.vx;
+        ball.z += ball.vz;
+        ball.y += ball.vy;
+        ball.vy -= 0.008;
+
+        // Bounce on table
+        if (ball.y <= 0.35 && Math.abs(ball.x) <= TABLE_W/2 && Math.abs(ball.z) <= TABLE_L/2) {
+          ball.y = 0.35;
+          ball.vy = Math.abs(ball.vy) * 0.85 + 0.08;
+          sfx.bounce();
+        }
+        // Side wall invisible guardrails
+        if (Math.abs(ball.x) >= TABLE_W/2 - 0.3) {
+          ball.vx *= -1;
+          ball.x = Math.sign(ball.x) * (TABLE_W/2 - 0.3);
+        }
+
+        // Bat Collisions
+        state.bats.forEach(b => {
+          if (Math.sign(ball.vz) === b.sideZ && Math.abs(ball.z - b.mesh.position.z) < 0.85 && Math.abs(ball.x - b.mesh.position.x) < 2.1) {
+            ball.vz = -b.sideZ * Math.min(0.26, Math.abs(ball.vz) * 1.02 + 0.005);
+            ball.vx += (ball.x - b.mesh.position.x) * 0.055;
+            ball.vy = 0.14;
+            b.mesh.rotation.x = -b.sideZ * 0.35;
+            sfx.hit(1 + Math.abs(ball.vz));
+          }
+          b.mesh.rotation.x *= 0.85;
+        });
+
+        // Score check
+        if (ball.z > TABLE_L / 2 + 1.5) {
+          state.scoreB++; updateScoreUI(); sfx.point(); checkWin(); resetBall(-1);
+        } else if (ball.z < -TABLE_L / 2 - 1.5) {
+          state.scoreA++; updateScoreUI(); sfx.point(); checkWin(); resetBall(1);
+        }
+
+        if (state.onlineMode && netSyncTick % 2 === 0) {
+          sendWS({ type: 'TT_STATE', ball: state.ball, scoreA: state.scoreA, scoreB: state.scoreB });
+        }
+      }
+
+      netSyncTick++;
+      ballMesh.position.set(state.ball.x, state.ball.y, state.ball.z);
+      ballMesh.rotation.y += 0.08;
+      renderer.render(scene, camera);
+    }
+
+    // Pointer / Touch Drag Control
+    let dragging = false;
+    renderer.domElement.addEventListener('pointerdown', () => { dragging = true; });
+    window.addEventListener('pointerup', () => { dragging = false; });
+    window.addEventListener('pointermove', (e) => {
+      if (!dragging || !state.playing) return;
+      const myBat = state.bats.find(b => b.isHuman);
+      if (!myBat) return;
+      const norm = (e.clientX / window.innerWidth) * 2 - 1;
+      const dir = myBat.sideZ > 0 ? 1 : -1;
+      myBat.targetX = norm * (TABLE_W / 2) * dir;
+    });
+
+    window.addEventListener('keydown', (e) => {
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = true;
+      if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = true;
+    });
+    window.addEventListener('keyup', (e) => {
+      if (e.code === 'ArrowLeft' || e.code === 'KeyA') keys.left = false;
+      if (e.code === 'ArrowRight' || e.code === 'KeyD') keys.right = false;
+    });
+
+    // Online WS Client
+    function getDefaultServerURL() {
+      if (window.location.protocol === 'http:' || window.location.protocol === 'https:') {
+        const h = window.location.host;
+        if (h && !h.includes('googleusercontent') && !h.includes('about:')) return (window.location.protocol === 'https:' ? 'wss://' : 'ws://') + h;
+      }
+      return '';
+    }
+    function sendWS(obj) { if (net.ws && net.ws.readyState === WebSocket.OPEN) net.ws.send(JSON.stringify(obj)); }
+
+    function connectAndSend(payload) {
+      const url = document.getElementById('inpServer').value.trim(), st = document.getElementById('onlineStatus');
+      if (!url) { st.textContent = 'Paste your Server wss:// URL!'; return; }
+      if (net.ws) try { net.ws.close(); } catch (_) {}
+      st.textContent = 'Connecting...';
+      try {
+        const ws = new WebSocket(url); net.ws = ws;
+        ws.onopen = () => { st.textContent = 'Connected! Joining room...'; sendWS(payload); };
+        ws.onerror = () => { st.textContent = 'Connection failed. Check URL!'; };
+        ws.onmessage = (ev) => {
+          let msg; try { msg = JSON.parse(ev.data); } catch (_) { return; }
+          if (msg.type === 'ERROR') { st.textContent = 'Error: ' + msg.message; return; }
+          if (msg.type === 'ROOM_UPDATE') {
+            net.roomCode = msg.code;
+            if (typeof msg.yourSeat === 'number') net.mySeat = msg.yourSeat;
+            net.isHost = (net.mySeat === msg.hostSeat);
+            st.textContent = `Room ${msg.code} (${msg.seats.length}/4 players)`;
+            document.getElementById('onlineLobbyList').innerHTML = msg.seats.map(s => `
+              <div class="setup-row"><span>🏓 ${s.nick} (${BAT_DEFS[s.seat].name})</span><span>${s.isBot ? 'BOT' : (s.seat === msg.hostSeat ? 'HOST' : 'READY')}</span></div>
+            `).join('');
+            document.getElementById('btnAddBot').style.display = (net.isHost && msg.seats.length < 4) ? 'inline-flex' : 'none';
+            document.getElementById('btnStartOnline').style.display = (net.isHost && msg.seats.length >= 2) ? 'inline-flex' : 'none';
+          }
+          if (msg.type === 'START_GAME') {
+            document.getElementById('onlineModal').classList.remove('open');
+            state.onlineMode = true;
+            const mode = msg.seats.length > 2 ? '2v2' : '1v1';
+            setupMatch(mode, msg.seats);
+          }
+          if (msg.type === 'TT_PADDLE') {
+            const bat = state.bats.find(b => b.seat === msg.seat);
+            if (bat && !bat.isHuman) bat.mesh.position.x = msg.x;
+          }
+          if (msg.type === 'TT_STATE' && !net.isHost) {
+            state.ball = msg.ball;
+            if (state.scoreA !== msg.scoreA || state.scoreB !== msg.scoreB) {
+              state.scoreA = msg.scoreA; state.scoreB = msg.scoreB; updateScoreUI(); checkWin();
+            }
+          }
+        };
+      } catch (_) { st.textContent = 'Invalid WebSocket URL.'; }
+    }
+
+    let chosenGateMode = '1v1';
+    document.querySelectorAll('#gateModePills .mode-pill').forEach(b => b.addEventListener('click', () => {
+      chosenGateMode = b.dataset.tm;
+      document.querySelectorAll('#gateModePills .mode-pill').forEach(x => x.classList.toggle('selected', x === b));
+    }));
+    document.getElementById('btnGatePlay').addEventListener('click', () => {
+      sfx.init(); state.onlineMode = false; setupMatch(chosenGateMode, null);
+    });
+    document.getElementById('btnNewGame').addEventListener('click', () => {
+      gateStartBox.style.display = 'block'; gateCountdownBox.style.display = 'none'; gateOverlay.classList.add('open');
+    });
+    document.getElementById('btnSound').addEventListener('click', (e) => { sfx.enabled = !sfx.enabled; e.currentTarget.textContent = sfx.enabled ? '🔊 SFX' : '🔇 MUTE'; });
+
+    const onlineModal = document.getElementById('onlineModal');
+    document.getElementById('btnOnline').addEventListener('click', () => {
+      gateOverlay.classList.remove('open');
+      const def = getDefaultServerURL(), inp = document.getElementById('inpServer');
+      if (def && !inp.value) inp.value = def;
+      onlineModal.classList.add('open');
+    });
+    document.getElementById('btnCloseOnline').addEventListener('click', () => onlineModal.classList.remove('open'));
+    document.getElementById('btnCreateRoom').addEventListener('click', () => connectAndSend({ type: 'CREATE', game: 'tennis', nick: document.getElementById('inpNick').value.trim() || 'PADDLER' }));
+    document.getElementById('btnJoinRoom').addEventListener('click', () => {
+      const code = document.getElementById('inpRoom').value.trim().toUpperCase();
+      if (code.length < 4) { document.getElementById('onlineStatus').textContent = 'Enter 4-letter Room Code!'; return; }
+      connectAndSend({ type: 'JOIN', game: 'tennis', nick: document.getElementById('inpNick').value.trim() || 'PADDLER', code });
+    });
+    document.getElementById('btnAddBot').addEventListener('click', () => sendWS({ type: 'ADD_BOT' }));
+    document.getElementById('btnStartOnline').addEventListener('click', () => sendWS({ type: 'START_GAME' }));
+    document.getElementById('btnPlayAgain').addEventListener('click', () => {
+      if (state.onlineMode && net.isHost) sendWS({ type: 'START_GAME' });
+      else setupMatch(chosenGateMode, null);
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+      const myBat = state.bats.find(b => b.isHuman) || state.bats[0];
+      fitTopDownCamera(myBat ? myBat.sideZ : 1);
+    });
+    window.addEventListener('load', () => { animate(); });
+
+    const pauseFab = document.getElementById('pauseFab');
+    const topMenu = document.querySelector('.top-bar, .hud-top');
+    const btnResumeMenu = document.getElementById('btnResumeMenu');
+    if (pauseFab && topMenu) {
+      pauseFab.addEventListener('click', () => topMenu.classList.toggle('menu-open'));
+      if (btnResumeMenu) btnResumeMenu.addEventListener('click', () => topMenu.classList.remove('menu-open'));
+      topMenu.querySelectorAll('.px-btn').forEach(b => {
+        if (b.id !== 'btnResumeMenu' && b.id !== 'btnSound') {
+          b.addEventListener('click', () => topMenu.classList.remove('menu-open'));
+        }
+      });
+    }
+
+  })();
+  </script>
+</body>
+</html>

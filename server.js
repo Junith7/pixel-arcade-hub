@@ -85,7 +85,7 @@ function handleClientMessage(client, raw) {
   if (msg.type === 'CREATE') {
     leaveCurrentRoom(client);
     const code = makeRoomCode();
-    const game = ['ludo', 'snake', 'bomb', 'bingo'].includes(msg.game) ? msg.game : 'ludo';
+    const game = ['ludo', 'snake', 'bomb', 'bingo', 'tennis'].includes(msg.game) ? msg.game : 'ludo';
     const maxPlayers = game === 'bomb' ? 2 : 4;
     const room = { code, game, maxPlayers, hostSeat: 0, started: false, teamMode: 'solo', clients: new Map(), bombPlates: {} };
     client.seat = 0; client.nick = String(msg.nick || 'PLAYER').slice(0, 12);
@@ -188,6 +188,16 @@ function handleClientMessage(client, raw) {
     return;
   }
 
+  // Table Tennis 3D
+  if (msg.type === 'TT_PADDLE' && room.game === 'tennis') {
+    broadcastRoom(room, { type: 'TT_PADDLE', seat: client.seat, x: Number(msg.x) || 0 });
+    return;
+  }
+  if (msg.type === 'TT_STATE' && room.game === 'tennis' && client.seat === room.hostSeat) {
+    broadcastRoom(room, { type: 'TT_STATE', ball: msg.ball, scoreA: msg.scoreA, scoreB: msg.scoreB });
+    return;
+  }
+
   if (msg.type === 'BINGO_WIN' && room.game === 'bingo') {
     broadcastRoom(room, { type: 'BINGO_WIN', winnerName: String(msg.winnerName || 'PLAYER') });
   }
@@ -203,7 +213,9 @@ const ROUTES = {
   '/bomb': 'bomb.html',
   '/bomb.html': 'bomb.html',
   '/bingo': 'bingo.html',
-  '/bingo.html': 'bingo.html'
+  '/bingo.html': 'bingo.html',
+  '/tennis': 'tennis.html',
+  '/tennis.html': 'tennis.html'
 };
 
 const server = http.createServer((req, res) => {
