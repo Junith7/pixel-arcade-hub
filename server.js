@@ -22,19 +22,11 @@ function sendWSFrame(socket, text) {
   const len = payload.length;
   let header;
   if (len < 126) {
-    header = Buffer.alloc(2);
-    header[0] = 0x81;
-    header[1] = len;
+    header = Buffer.alloc(2); header[0] = 0x81; header[1] = len;
   } else if (len < 65536) {
-    header = Buffer.alloc(4);
-    header[0] = 0x81;
-    header[1] = 126;
-    header.writeUInt16BE(len, 2);
+    header = Buffer.alloc(4); header[0] = 0x81; header[1] = 126; header.writeUInt16BE(len, 2);
   } else {
-    header = Buffer.alloc(10);
-    header[0] = 0x81;
-    header[1] = 127;
-    header.writeBigUInt64BE(BigInt(len), 2);
+    header = Buffer.alloc(10); header[0] = 0x81; header[1] = 127; header.writeBigUInt64BE(BigInt(len), 2);
   }
   socket.write(Buffer.concat([header, payload]));
 }
@@ -77,15 +69,10 @@ function leaveCurrentRoom(client) {
   if (!room) return;
   room.clients.delete(client.seat);
   client.room = null;
-
-  // Check if any human remains
   const humans = Array.from(room.clients.values()).filter(c => !c.isBot);
-  if (humans.length === 0) {
-    rooms.delete(room.code);
-  } else {
-    if (room.hostSeat === client.seat) {
-      room.hostSeat = humans.sort((a, b) => a.seat - b.seat)[0].seat;
-    }
+  if (humans.length === 0) rooms.delete(room.code);
+  else {
+    if (room.hostSeat === client.seat) room.hostSeat = humans.sort((a, b) => a.seat - b.seat)[0].seat;
     sendRoomUpdate(room);
   }
 }
@@ -97,12 +84,11 @@ function handleClientMessage(client, raw) {
   if (msg.type === 'CREATE') {
     leaveCurrentRoom(client);
     const code = makeRoomCode();
-    const game = msg.game === 'snake' ? 'snake' : 'ludo';
-    const room = { code, game, hostSeat: 0, started: false, clients: new Map() };
-    client.seat = 0;
-    client.nick = String(msg.nick || 'PLAYER').slice(0, 12);
-    client.isBot = false;
-    client.room = room;
+    const game = ['ludo', 'snake', 'bomb', 'bingo'].includes(msg.game) ? msg.game : 'ludo';
+    const maxPlayers = game === 'bomb' ? 2 : 4;
+    const room = { code, game, maxPlayers, hostSeat: 0, started: false, clients: new Map(), bombPlates: {} };
+    client.seat = 0; client.nick = String(msg.nick || 'PLAYER').slice(0, 12);
+    client.isBot = false; client.room = room;
     room.clients.set(0, client);
     rooms.set(code, room);
     sendRoomUpdate(room);
@@ -118,15 +104,13 @@ function handleClientMessage(client, raw) {
       return;
     }
     if (room.started) { sendJSON(client, { type: 'ERROR', message: 'Match already started!' }); return; }
-    if (room.clients.size >= 4) { sendJSON(client, { type: 'ERROR', message: 'Room is full (4/4).' }); return; }
+    if (room.clients.size >= room.maxPlayers) { sendJSON(client, { type: 'ERROR', message: `Room is full (${room.maxPlayers}/${room.maxPlayers}).` }); return; }
 
     leaveCurrentRoom(client);
     let seat = 0;
     while (room.clients.has(seat)) seat++;
-    client.seat = seat;
-    client.nick = String(msg.nick || 'PLAYER').slice(0, 12);
-    client.isBot = false;
-    client.room = room;
+    client.seat = seat; client.nick = String(msg.nick || 'PLAYER').slice(0, 12);
+    client.isBot = false; client.room = room;
     room.clients.set(seat, client);
     sendRoomUpdate(room);
     return;
@@ -136,8 +120,8 @@ function handleClientMessage(client, raw) {
   if (!room) return;
 
   if (msg.type === 'ADD_BOT') {
-    if (client.seat !== room.hostSeat || room.started) return;
-    if (room.clients.size >= 4) { sendJSON(client, { type: 'ERROR', message: 'Room already has 4 players!' }); return; }
+    if (client.seat !== room.hostSeat || room.started || room.game === 'bomb') return;
+    if (room.clients.size >= room.maxPlayers) { sendJSON(client, { type: 'ERROR', message: 'Room is full!' }); return; }
     let seat = 0;
     while (room.clients.has(seat)) seat++;
     room.clients.set(seat, { seat, nick: `BOT-${seat + 1}`, isBot: true, socket: null, room });
@@ -147,8 +131,9 @@ function handleClientMessage(client, raw) {
 
   if (msg.type === 'START_GAME') {
     if (client.seat !== room.hostSeat) return;
-    if (room.clients.size < 2) { sendJSON(client, { type: 'ERROR', message: 'Need at least 2 players (or add a Bot)!' }); return; }
+    if (room.clients.size < 2) { sendJSON(client, { type: 'ERROR', message: 'Need at least 2 players!' }); return; }
     room.started = true;
+    room.bombPlates = {};
     broadcastRoom(room, { type: 'START_GAME', seats: getRoomSeats(room) });
     return;
   }
@@ -162,6 +147,40 @@ function handleClientMessage(client, raw) {
   if (msg.type === 'MOVE') {
     const tokenId = Math.max(0, Math.min(3, parseInt(msg.tokenId, 10) || 0));
     broadcastRoom(room, { type: 'MOVE', seat: client.seat, tokenId });
+    return;
+  }
+
+  // Bomb Chip Frog
+  if (msg.type === 'SET_BOMBS' && room.game === 'bomb') {
+    const targetSeat = 1 - client.seat;
+    const arr = Array.isArray(msg.bombs) ? msg.bombs.slice(0, 3).map(n => parseInt(n, 10)) : [];
+    room.bombPlates[targetSeat] = new Set(arr);
+    if (room.bombPlates[0] && room.bombPlates[1]) broadcastRoom(room, { type: 'START_EATING' });
+    return;
+  }
+
+  if (msg.type === 'PICK_CHIP' && room.game === 'bomb') {
+    const chipIdx = Math.max(0, Math.min(11, parseInt(msg.chipIdx, 10) || 0));
+    const isBomb = (room.bombPlates[client.seat] || new Set()).has(chipIdx);
+    broadcastRoom(room, { type: 'CHIP_RESULT', seat: client.seat, chipIdx, isBomb });
+    return;
+  }
+
+  // Pixel Bingo 25
+  if (msg.type === 'CALL_NUM' && room.game === 'bingo') {
+    const num = Math.max(1, Math.min(75, parseInt(msg.num, 10) || 1));
+    broadcastRoom(room, { type: 'CALL_NUM', seat: client.seat, num });
+    return;
+  }
+
+  if (msg.type === 'MARK_UPDATE' && room.game === 'bingo') {
+    const seat = typeof msg.seat === 'number' ? msg.seat : client.seat;
+    broadcastRoom(room, { type: 'MARK_UPDATE', seat, marked: Array.isArray(msg.marked) ? msg.marked.slice(0, 25) : [] });
+    return;
+  }
+
+  if (msg.type === 'BINGO_WIN' && room.game === 'bingo') {
+    broadcastRoom(room, { type: 'BINGO_WIN', winnerName: String(msg.winnerName || 'PLAYER') });
   }
 }
 
@@ -171,7 +190,11 @@ const ROUTES = {
   '/ludo': 'ludo.html',
   '/ludo.html': 'ludo.html',
   '/snake': 'snake.html',
-  '/snake.html': 'snake.html'
+  '/snake.html': 'snake.html',
+  '/bomb': 'bomb.html',
+  '/bomb.html': 'bomb.html',
+  '/bingo': 'bingo.html',
+  '/bingo.html': 'bingo.html'
 };
 
 const server = http.createServer((req, res) => {

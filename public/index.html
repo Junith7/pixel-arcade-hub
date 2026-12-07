@@ -18,7 +18,7 @@
       color: #f9f6ee; font-family: 'Silkscreen', monospace;
     }
     .hub {
-      max-width: 780px; width: 100%;
+      max-width: 960px; width: 100%;
       background: rgba(24, 18, 42, 0.78); backdrop-filter: blur(14px);
       border: 3px solid #f0c456; padding: 24px;
       box-shadow: 0 18px 48px rgba(0,0,0,0.8);
@@ -28,21 +28,21 @@
       color: #ffea8a; margin: 0 0 8px 0; text-align: center;
     }
     .sub { text-align: center; color: #b5aad1; font-size: 13px; margin-bottom: 24px; }
-    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 16px; }
+    .cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 14px; }
     .card {
       display: flex; flex-direction: column; justify-content: space-between; gap: 14px;
-      padding: 18px; background: rgba(38, 29, 64, 0.65);
+      padding: 16px; background: rgba(38, 29, 64, 0.65);
       border: 2px solid rgba(255,255,255,0.2); text-decoration: none; color: inherit;
       transition: transform 0.12s, border-color 0.12s;
     }
     .card:hover { transform: translateY(-4px); border-color: #ffea8a; }
-    .icon { font-size: 34px; }
-    .title { font-family: 'Press Start 2P', monospace; font-size: 13px; color: #ffea8a; margin: 6px 0; }
+    .icon { font-size: 32px; }
+    .title { font-family: 'Press Start 2P', monospace; font-size: 11px; color: #ffea8a; margin: 6px 0; }
     .desc { font-size: 12px; color: #c9bfe3; line-height: 1.45; }
     .play-btn {
       display: inline-block; text-align: center; padding: 10px;
       background: linear-gradient(180deg, #ffd75e, #d48e15); color: #211000;
-      font-family: 'Press Start 2P', monospace; font-size: 11px; border: 2px solid #fff6be;
+      font-family: 'Press Start 2P', monospace; font-size: 10px; border: 2px solid #fff6be;
     }
   </style>
 </head>
@@ -66,6 +66,22 @@
           <div class="desc">Dark 3D world with 4 unique heroes, ascending stone steps, Snake Doors, and Online + Bot rooms.</div>
         </div>
         <span class="play-btn">PLAY 3D SNAKE ▶</span>
+      </a>
+      <a class="card" href="/bomb">
+        <div>
+          <div class="icon">🐸💣</div>
+          <div class="title">BOMB CHIP FROG</div>
+          <div class="desc">Hide 3 bombs on 12 chips, 3 hearts each, funny frogs &amp; ragdoll explosions! VS Bot or 2P Online.</div>
+        </div>
+        <span class="play-btn">PLAY BOMB CHIP ▶</span>
+      </a>
+      <a class="card" href="/bingo">
+        <div>
+          <div class="icon">🎯</div>
+          <div class="title">PIXEL BINGO 25</div>
+          <div class="desc">Stylish 3D pixel 5×5 blocks, red crunch marks, blind opponent cards, and 2–4P Online + Bot!</div>
+        </div>
+        <span class="play-btn">PLAY BINGO ▶</span>
       </a>
     </div>
   </div>
