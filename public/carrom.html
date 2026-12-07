@@ -605,8 +605,10 @@
             if (b.isStriker) {
               state.striker.pocketed = true;
               state.striker.vx = 0; state.striker.vy = 0;
+              state.players[state.turn].score = Math.max(0, state.players[state.turn].score - 1);
+              renderScoreStrip();
               spawnPocketBlast(pk.x, pk.y, '#ff3b56', false);
-              floatingTexts.push({ x: pk.x, y: pk.y - 12, text: 'FOUL!', color: '#ff3b56', life: 40 });
+              floatingTexts.push({ x: pk.x, y: pk.y - 12, text: 'FOUL -1!', color: '#ff3b56', life: 44 });
             } else {
               b.alive = false;
               b.vx = 0; b.vy = 0;
@@ -692,6 +694,7 @@
     }
 
     function drawBoard() {
+      ctx.setTransform(1, 0, 0, 1, 0, 0);
       ctx.save();
       if (screenShake > 0) {
         screenShake--;
@@ -833,24 +836,29 @@
         ctx.beginPath(); ctx.ellipse(s.x, s.y - 1, 1.8, 3.8, 0, 0, Math.PI * 2); ctx.fill();
         ctx.beginPath(); ctx.ellipse(s.x - 2.5, s.y, 1.5, 3.2, -0.55, 0, Math.PI * 2); ctx.fill();
         ctx.beginPath(); ctx.ellipse(s.x + 2.5, s.y, 1.5, 3.2, 0.55, 0, Math.PI * 2); ctx.fill();
-      ctx.restore();
-      ctx.save();
-
-        // Aim Slingshot Line
+        // Aim Slingshot Line (Bright White + Arrowhead!)
         if (state.aim.dragging && state.phase === 'AIM') {
           const dx = s.x - state.aim.curX, dy = s.y - state.aim.curY;
           const dist = Math.min(110, Math.hypot(dx, dy));
           const ang = Math.atan2(dy, dx);
-          ctx.strokeStyle = '#ff2e4c';
-          ctx.setLineDash([5, 4]);
+          const ex = s.x + Math.cos(ang) * dist * 1.4;
+          const ey = s.y + Math.sin(ang) * dist * 1.4;
+          ctx.shadowColor = '#ffffff'; ctx.shadowBlur = 8;
+          ctx.strokeStyle = '#ffffff';
+          ctx.setLineDash([6, 4]);
           ctx.lineWidth = 2.5;
-          ctx.beginPath();
-          ctx.moveTo(s.x, s.y);
-          ctx.lineTo(s.x + Math.cos(ang) * dist * 1.4, s.y + Math.sin(ang) * dist * 1.4);
-          ctx.stroke();
+          ctx.beginPath(); ctx.moveTo(s.x, s.y); ctx.lineTo(ex, ey); ctx.stroke();
           ctx.setLineDash([]);
+          // Arrowhead
+          ctx.fillStyle = '#ffffff';
+          ctx.beginPath();
+          ctx.moveTo(ex + Math.cos(ang) * 7, ey + Math.sin(ang) * 7);
+          ctx.lineTo(ex + Math.cos(ang + 2.5) * 8, ey + Math.sin(ang + 2.5) * 8);
+          ctx.lineTo(ex + Math.cos(ang - 2.5) * 8, ey + Math.sin(ang - 2.5) * 8);
+          ctx.closePath(); ctx.fill();
         }
       }
+      ctx.restore();
 
       // Shockwaves & Blast Particles
       for (let i = shockwaves.length - 1; i >= 0; i--) {

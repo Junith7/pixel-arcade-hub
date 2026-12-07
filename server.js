@@ -85,8 +85,8 @@ function handleClientMessage(client, raw) {
   if (msg.type === 'CREATE') {
     leaveCurrentRoom(client);
     const code = makeRoomCode();
-    const game = ['ludo', 'snake', 'bomb', 'bingo', 'tennis', 'carrom'].includes(msg.game) ? msg.game : 'ludo';
-    const maxPlayers = game === 'bomb' ? 2 : 4;
+    const game = ['ludo', 'snake', 'bomb', 'bingo', 'tennis', 'carrom', 'memory'].includes(msg.game) ? msg.game : 'ludo';
+    const maxPlayers = (game === 'bomb' || game === 'memory') ? 2 : 4;
     const room = { code, game, maxPlayers, hostSeat: 0, started: false, teamMode: 'solo', clients: new Map(), bombPlates: {} };
     client.seat = 0; client.nick = String(msg.nick || 'PLAYER').slice(0, 12);
     client.isBot = false; client.room = room;
@@ -197,6 +197,13 @@ function handleClientMessage(client, raw) {
     return;
   }
 
+  // Neon Memory 30
+  if (msg.type === 'MEM_FLIP' && room.game === 'memory') {
+    const idx = Math.max(0, Math.min(29, parseInt(msg.idx, 10) || 0));
+    broadcastRoom(room, { type: 'MEM_FLIP', seat: client.seat, idx });
+    return;
+  }
+
   // Pixel Carrom
   if (msg.type === 'CARROM_SHOT' && room.game === 'carrom') {
     broadcastRoom(room, { type: 'CARROM_SHOT', seat: client.seat, sx: Number(msg.sx)||220, sy: Number(msg.sy)||220, vx: Number(msg.vx)||0, vy: Number(msg.vy)||0 });
@@ -232,7 +239,9 @@ const ROUTES = {
   '/tennis': 'tennis.html',
   '/tennis.html': 'tennis.html',
   '/carrom': 'carrom.html',
-  '/carrom.html': 'carrom.html'
+  '/carrom.html': 'carrom.html',
+  '/memory': 'memory.html',
+  '/memory.html': 'memory.html'
 };
 
 const server = http.createServer((req, res) => {
