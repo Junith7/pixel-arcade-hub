@@ -147,6 +147,15 @@ function handleClientMessage(client, raw) {
     return;
   }
 
+  if (msg.type === 'PAUSE') {
+    broadcastRoom(room, { type: 'PAUSE', seat: client.seat, nick: client.nick });
+    return;
+  }
+  if (msg.type === 'RESUME') {
+    broadcastRoom(room, { type: 'RESUME', seat: client.seat, nick: client.nick });
+    return;
+  }
+
   if (msg.type === 'ROLL') {
     const val = Math.max(1, Math.min(6, parseInt(msg.value, 10) || 1));
     broadcastRoom(room, { type: 'ROLL', seat: client.seat, value: val });

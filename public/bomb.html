@@ -224,6 +224,18 @@
       font-size: 12px !important;
     }
 
+  
+    .remote-pause-banner {
+      position: fixed; inset: 0; z-index: 54;
+      background: rgba(6,4,14,0.72); backdrop-filter: blur(6px);
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .remote-pause-banner.open { display: flex; }
+    .remote-pause-card {
+      text-align: center; background: rgba(20,14,38,0.96);
+      border: 3px solid #ffd036; padding: 22px 24px; max-width: 340px; width: 100%;
+    }
+
   </style>
 </head>
 <body>
@@ -238,6 +250,7 @@
       </div>
       <div class="top-actions">
         <button class="px-btn gold" id="btnResumeMenu">▶ RESUME</button>
+        <button class="px-btn" id="btnMainMenu">🏠 MAIN MENU</button>
         <button class="px-btn cyan" id="btnOnline">🌐 ONLINE</button>
         <button class="px-btn" id="btnSound">🔊 SFX</button>
         <button class="px-btn gold" id="btnVsBot">🤖 VS BOT</button>
@@ -331,6 +344,13 @@
     </div>
   </div>
 
+  <div class="remote-pause-banner" id="remotePauseBanner">
+    <div class="remote-pause-card">
+      <div style="font-size:32px; margin-bottom:8px;">⏸</div>
+      <div class="modal-title" id="remotePauseText" style="margin-bottom:14px;">PAUSED BY PLAYER</div>
+      <button class="px-btn gold" id="btnRemoteResume" style="width:100%; justify-content:center;">▶ RESUME</button>
+    </div>
+  </div>
   <button class="pause-fab" id="pauseFab" title="Menu / Pause">⏸</button>
 
   <script>
@@ -693,6 +713,7 @@
     }
 
     function drawStage() {
+      if (window.__GAME_PAUSED) { requestAnimationFrame(drawStage); return; }
       animTick++;
       ctx.save();
       if (screenShake > 0) {
@@ -805,6 +826,8 @@
         ws.onerror = () => { st.textContent = 'Connection failed. Check URL!'; };
         ws.onmessage = (ev) => {
           let msg; try { msg = JSON.parse(ev.data); } catch (_) { return; }
+          if (msg.type === 'PAUSE') { setPausedState(true, msg.nick || 'PLAYER', true); return; }
+          if (msg.type === 'RESUME') { setPausedState(false, null, true); return; }
           if (msg.type === 'ERROR') { st.textContent = 'Error: ' + msg.message; return; }
           if (msg.type === 'ROOM_UPDATE') {
             net.roomCode = msg.code;
@@ -884,15 +907,51 @@
       requestAnimationFrame(drawStage);
     });
 
+    window.__GAME_PAUSED = false;
     const pauseFab = document.getElementById('pauseFab');
     const topMenu = document.querySelector('.top-bar, .hud-top');
     const btnResumeMenu = document.getElementById('btnResumeMenu');
+    const btnMainMenu = document.getElementById('btnMainMenu');
+    const remotePauseBanner = document.getElementById('remotePauseBanner');
+    const remotePauseText = document.getElementById('remotePauseText');
+    const btnRemoteResume = document.getElementById('btnRemoteResume');
+
+    function setPausedState(paused, byName = null, fromNet = false) {
+      window.__GAME_PAUSED = paused;
+      if (paused) {
+        if (fromNet && byName) {
+          remotePauseText.textContent = `PAUSED BY ${byName}`;
+          remotePauseBanner.classList.add('open');
+          if (topMenu) topMenu.classList.remove('menu-open');
+        } else if (topMenu) {
+          topMenu.classList.add('menu-open');
+        }
+      } else {
+        if (topMenu) topMenu.classList.remove('menu-open');
+        if (remotePauseBanner) remotePauseBanner.classList.remove('open');
+      }
+    }
+
     if (pauseFab && topMenu) {
-      pauseFab.addEventListener('click', () => topMenu.classList.toggle('menu-open'));
-      if (btnResumeMenu) btnResumeMenu.addEventListener('click', () => topMenu.classList.remove('menu-open'));
+      pauseFab.addEventListener('click', () => {
+        const next = !window.__GAME_PAUSED;
+        setPausedState(next, null, false);
+        if (typeof state !== 'undefined' && state.onlineMode && typeof sendWS === 'function') {
+          sendWS({ type: next ? 'PAUSE' : 'RESUME' });
+        }
+      });
+      if (btnResumeMenu) btnResumeMenu.addEventListener('click', () => {
+        setPausedState(false, null, false);
+        if (typeof state !== 'undefined' && state.onlineMode && typeof sendWS === 'function') sendWS({ type: 'RESUME' });
+      });
+      if (btnRemoteResume) btnRemoteResume.addEventListener('click', () => {
+        setPausedState(false, null, false);
+        if (typeof state !== 'undefined' && state.onlineMode && typeof sendWS === 'function') sendWS({ type: 'RESUME' });
+      });
+      if (btnMainMenu) btnMainMenu.addEventListener('click', () => { window.location.href = '/'; });
       topMenu.querySelectorAll('.px-btn').forEach(b => {
-        if (b.id !== 'btnResumeMenu' && b.id !== 'btnSound') {
-          b.addEventListener('click', () => topMenu.classList.remove('menu-open'));
+        if (b.id !== 'btnResumeMenu' && b.id !== 'btnSound' && b.id !== 'btnMainMenu') {
+          b.addEventListener('click', () => { setPausedState(false, null, false); });
         }
       });
     }
