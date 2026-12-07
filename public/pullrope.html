@@ -1,0 +1,735 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>PIXEL PULL THE ROPE — Tug of War</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-void: #0a0714;
+      --glass-bg: rgba(18, 13, 36, 0.82);
+      --gold: #ffd036;
+      --text-main: #f9f6ee;
+      --text-dim: #a99ec9;
+    }
+
+    * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: var(--bg-void); color: var(--text-main);
+      font-family: 'Silkscreen', 'Courier New', monospace;
+    }
+
+    #arenaCanvas {
+      position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1; touch-action: none; display: block;
+    }
+
+    .glass-panel {
+      background: var(--glass-bg);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 2px solid rgba(255,255,255,0.2);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.7);
+    }
+
+    .pause-fab {
+      position: fixed; top: 10px; right: 10px; z-index: 45;
+      width: 38px; height: 38px; padding: 0;
+      font-size: 15px; background: rgba(18,13,36,0.9);
+      border: 2px solid #ffd036; color: #ffea8a;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.65);
+      cursor: pointer; display: grid; place-items: center;
+    }
+
+    .hud-top { display: none !important; }
+    .hud-top.menu-open {
+      display: flex !important; position: fixed !important;
+      top: 50% !important; left: 50% !important; transform: translate(-50%, -50%) !important;
+      width: min(92vw, 380px) !important; flex-direction: column !important;
+      align-items: stretch !important; gap: 14px !important; padding: 20px !important;
+      z-index: 55 !important; background: rgba(18,13,36,0.97) !important;
+      border: 3px solid #ffd036 !important;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.92), 0 0 0 9999px rgba(6,4,14,0.72) !important;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-icon { width: 28px; height: 28px; display: grid; place-items: center; background: #ff3b56; color: #fff; border: 2px solid #fff; font-size: 16px; }
+    .brand-title { font-family: 'Press Start 2P', monospace; font-size: 11px; color: #ffea8a; }
+    .brand-sub { font-size: 10px; color: var(--text-dim); margin-top: 2px; }
+    .top-btns { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+
+    .px-btn {
+      font-family: 'Silkscreen', monospace; font-weight: 700; font-size: 12px;
+      padding: 9px 12px; background: rgba(44,34,78,0.85); color: var(--text-main);
+      border: 2px solid rgba(180,165,230,0.42); box-shadow: 0 3px 0 #090612;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .px-btn.gold { background: linear-gradient(180deg, #ffd75e, #d48e15); color: #211000; border-color: #fff6be; }
+    .px-btn.cyan { background: linear-gradient(180deg, #38bdf8, #156eb8); color: #fff; border-color: #bae6fd; }
+
+    /* Top 3-Point Scoreboard */
+    .score-hud {
+      position: fixed; top: 10px; left: 10px; right: 56px; z-index: 10;
+      display: flex; align-items: center; justify-content: space-between; gap: 10px;
+      padding: 8px 12px; max-width: 680px; pointer-events: none;
+    }
+    .p-score { display: flex; align-items: center; gap: 8px; font-size: 11px; font-weight: 700; }
+    .pts-dots { font-size: 14px; letter-spacing: 3px; color: #ffea8a; }
+    .round-mid { font-family: 'Press Start 2P', monospace; font-size: 10px; color: #a5f3fc; text-align: center; }
+
+    /* Bottom Tap Zones Hint */
+    .tap-zones {
+      position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%); z-index: 10;
+      display: flex; align-items: center; gap: 10px; padding: 8px 14px;
+      pointer-events: none; white-space: nowrap; font-size: 11px; color: #ffea8a;
+    }
+
+    .toast-mid {
+      position: fixed; top: 72px; left: 50%; transform: translateX(-50%); z-index: 15;
+      padding: 8px 16px; font-family: 'Press Start 2P', monospace; font-size: 11px;
+      color: #ffea8a; background: rgba(18,12,34,0.92); border: 2px solid #ffd036;
+      display: none; pointer-events: none; text-align: center;
+    }
+    .toast-mid.show { display: block; }
+
+    /* Gate, Countdown & Pause */
+    .gate-overlay {
+      position: fixed; inset: 0; z-index: 60; background: rgba(6,4,14,0.85); backdrop-filter: blur(10px);
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .gate-overlay.open { display: flex; }
+    .gate-card {
+      width: 100%; max-width: 390px; text-align: center; background: rgba(18,13,36,0.96);
+      border: 3px solid var(--gold); padding: 24px 20px; box-shadow: 0 18px 48px rgba(0,0,0,0.85);
+    }
+    .countdown-num { font-family: 'Press Start 2P', monospace; font-size: 64px; color: #ffea8a; text-shadow: 4px 4px 0 #4d2c00; animation: cdPop 0.5s steps(4); }
+    @keyframes cdPop { 0% { transform: scale(1.6); opacity: 0.4; } 100% { transform: scale(1); opacity: 1; } }
+
+    .remote-pause-banner {
+      position: fixed; inset: 0; z-index: 54; background: rgba(6,4,14,0.72); backdrop-filter: blur(6px);
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .remote-pause-banner.open { display: flex; }
+    .remote-pause-card { text-align: center; background: rgba(18,13,36,0.96); border: 3px solid #ffd036; padding: 22px 24px; max-width: 340px; width: 100%; }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(6,4,12,0.8); backdrop-filter: blur(6px);
+      display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box { width: 100%; max-width: 440px; background: rgba(18,13,36,0.96); border: 3px solid var(--gold); padding: 18px; }
+    .modal-title { font-family: 'Press Start 2P', monospace; font-size: 13px; color: #ffea8a; margin: 0 0 12px 0; }
+    .mode-pills { display: flex; gap: 6px; justify-content: center; margin-bottom: 14px; }
+    .mode-pill { font-family: 'Silkscreen', monospace; font-size: 11px; font-weight: 700; padding: 6px 10px; background: #100c22; color: var(--text-dim); border: 2px solid rgba(255,255,255,0.2); cursor: pointer; }
+    .mode-pill.selected { background: #ffea8a; color: #211000; border-color: #fff; }
+    .px-field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 9px; }
+    .px-field label { font-size: 11px; color: var(--text-dim); }
+    .px-input { width: 100%; padding: 7px 9px; background: rgba(8,6,18,0.9); border: 2px solid rgba(255,255,255,0.22); color: #fff; font-family: 'Silkscreen', monospace; font-size: 12px; outline: none; }
+    .online-status { padding: 8px; background: rgba(8,6,18,0.8); border: 2px solid rgba(255,255,255,0.15); font-size: 11px; color: #a5f3fc; margin-top: 8px; min-height: 32px; }
+    .setup-row { display: flex; align-items: center; justify-content: space-between; padding: 7px 9px; background: rgba(38,29,64,0.7); border: 2px solid rgba(255,255,255,0.14); font-size: 12px; margin-top: 6px; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+  <canvas id="arenaCanvas"></canvas>
+
+  <header class="hud-top glass-panel">
+    <div class="brand">
+      <div class="brand-icon">🪢</div>
+      <div>
+        <div class="brand-title">PIXEL PULL THE ROPE</div>
+        <div class="brand-sub" id="modeBadge">VS BOT • FIRST TO 3 PTS</div>
+      </div>
+    </div>
+    <div class="top-btns">
+      <button class="px-btn gold" id="btnResumeMenu">▶ RESUME</button>
+      <button class="px-btn" id="btnMainMenu">🏠 MAIN MENU</button>
+      <button class="px-btn cyan" id="btnOnline">🌐 ONLINE</button>
+      <button class="px-btn" id="btnSound">🔊 SFX</button>
+      <button class="px-btn gold" id="btnNewGame">✦ NEW / MODE</button>
+    </div>
+  </header>
+
+  <div class="score-hud glass-panel">
+    <div class="p-score">
+      <span style="color:#ff3b56;" id="p1Name">YOU</span>
+      <span class="pts-dots" id="p1Dots">○○○</span>
+    </div>
+    <div class="round-mid" id="roundLabel">RD 1</div>
+    <div class="p-score">
+      <span class="pts-dots" id="p2Dots">○○○</span>
+      <span style="color:#38bdf8;" id="p2Name">BOT</span>
+    </div>
+  </div>
+
+  <div class="toast-mid" id="toastMid">PULL!</div>
+
+  <div class="tap-zones glass-panel" id="tapHint">
+    TAP FAST TO PULL! FIRST TO 3 POINTS WINS!
+  </div>
+
+  <!-- Play Gate & 3-2-1 Countdown -->
+  <div class="gate-overlay open" id="gateOverlay">
+    <div class="gate-card" id="gateStartBox">
+      <div style="font-size:36px; margin-bottom:10px;">🪢💪🔥</div>
+      <h2 class="modal-title" style="margin-bottom:8px;">PULL THE ROPE</h2>
+      <div style="font-size:12px; color:#a99ec9; margin-bottom:14px;">Fastest Tapper Wins! Pull the Rope Past the Border • First to 3 Points!</div>
+      <div class="mode-pills" id="gateModePills">
+        <button class="mode-pill selected" data-gm="bot">VS BOT</button>
+        <button class="mode-pill" data-gm="local">2P LOCAL</button>
+      </div>
+      <button class="px-btn gold" id="btnGatePlay" style="width:100%; justify-content:center; padding:13px; font-family:'Press Start 2P',monospace; font-size:13px;">▶ PLAY</button>
+    </div>
+    <div class="gate-card" id="gateCountdownBox" style="display:none; background:transparent; border:none; box-shadow:none;">
+      <div class="countdown-num" id="countdownNum">3</div>
+    </div>
+  </div>
+
+  <div class="remote-pause-banner" id="remotePauseBanner">
+    <div class="remote-pause-card">
+      <div style="font-size:32px; margin-bottom:8px;">⏸</div>
+      <div class="modal-title" id="remotePauseText" style="margin-bottom:14px;">PAUSED BY PLAYER</div>
+      <button class="px-btn gold" id="btnRemoteResume" style="width:100%; justify-content:center;">▶ RESUME</button>
+    </div>
+  </div>
+
+  <!-- Online Lobby Modal -->
+  <div class="modal-backdrop" id="onlineModal">
+    <div class="modal-box">
+      <h2 class="modal-title">🌐 ONLINE ROPE PULL (2P)</h2>
+      <div class="px-field">
+        <label for="inpNick">YOUR NICKNAME</label>
+        <input class="px-input" id="inpNick" maxlength="12" value="PULLER" />
+      </div>
+      <div class="px-field">
+        <label for="inpServer">SERVER URL (AUTO-FILLED ON WEBSITE)</label>
+        <input class="px-input" id="inpServer" placeholder="wss://your-server.onrender.com" />
+      </div>
+      <div style="display:flex; gap:8px; align-items:flex-end;">
+        <div class="px-field" style="flex:1; margin-bottom:0;">
+          <label for="inpRoom">ROOM CODE</label>
+          <input class="px-input" id="inpRoom" maxlength="4" placeholder="ABCD" style="text-transform:uppercase;" />
+        </div>
+        <button class="px-btn cyan" id="btnJoinRoom">JOIN</button>
+        <button class="px-btn gold" id="btnCreateRoom">CREATE</button>
+      </div>
+      <div class="online-status" id="onlineStatus">Create or Join a 2-player room!</div>
+      <div id="onlineLobbyList"></div>
+      <div class="modal-actions">
+        <button class="px-btn" id="btnCloseOnline">CLOSE</button>
+        <button class="px-btn gold" id="btnStartOnline" style="display:none;">START MATCH ▶</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Winner Modal -->
+  <div class="modal-backdrop" id="winnerModal">
+    <div class="modal-box" style="text-align:center;">
+      <div style="font-size:40px; margin-bottom:8px;">🏆</div>
+      <h2 class="modal-title" id="winnerTitle">YOU WIN!</h2>
+      <div style="font-size:12px; color:#a99ec9; margin-bottom:14px;" id="winnerSub">Won 3 - 0!</div>
+      <div class="modal-actions" style="justify-content:center;">
+        <button class="px-btn gold" id="btnPlayAgain">PLAY AGAIN ▶</button>
+      </div>
+    </div>
+  </div>
+
+  <button class="pause-fab" id="pauseFab" title="Menu / Pause">⏸</button>
+
+  <script>
+  (() => {
+    'use strict';
+
+    class RopeAudio {
+      constructor() { this.ctx = null; this.enabled = true; }
+      init() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) this.ctx = new AC();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+      }
+      tone(freq, dur, type = 'square', vol = 0.09, slide = null, delay = 0) {
+        if (!this.enabled) return;
+        this.init(); if (!this.ctx) return;
+        const t = this.ctx.currentTime + delay, osc = this.ctx.createOscillator(), g = this.ctx.createGain();
+        osc.type = type; osc.frequency.setValueAtTime(freq, t);
+        if (slide) osc.frequency.exponentialRampToValueAtTime(slide, t + dur);
+        g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        osc.connect(g); g.connect(this.ctx.destination);
+        osc.start(t); osc.stop(t + dur + 0.01);
+      }
+      pull(isLeft) { this.tone(isLeft ? 340 : 420, 0.04, 'triangle', 0.07, isLeft ? 220 : 280); }
+      roundWin() { this.tone(523, 0.09, 'square', 0.13); this.tone(784, 0.14, 'square', 0.14, null, 0.08); }
+      countdown(go) { this.tone(go ? 880 : 440, go ? 0.2 : 0.1, 'square', 0.13); }
+      win() { [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.15, 'square', 0.14, null, i * 0.09)); }
+    }
+    const sfx = new RopeAudio();
+
+    const canvas = document.getElementById('arenaCanvas');
+    const ctx = canvas.getContext('2d');
+    let W = 0, H = 0, DPR = 1;
+
+    function resize() {
+      DPR = Math.min(window.devicePixelRatio || 1, 2);
+      W = window.innerWidth; H = window.innerHeight;
+      canvas.width = W * DPR; canvas.height = H * DPR;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    const WIN_LIMIT = 100; // -100 = Left Border, +100 = Right Border
+    const PULL_STEP = 5.4;
+
+    let state = {
+      mode: 'bot', // bot | local | online
+      onlineMode: false,
+      mySeat: 0,
+      names: ['YOU', 'ROPE BOT'],
+      scores: [0, 0],
+      round: 1,
+      ropePos: 0, // -100 to +100
+      phase: 'PLAYING', // PLAYING | ROUND_END | GAME_OVER
+      p1Lean: 0,
+      p2Lean: 0,
+      particles: [],
+      shake: 0,
+      botTimer: 0
+    };
+    let net = { ws: null, roomCode: null, isHost: false, mySeat: 0 };
+
+    function startMatch(mode, onlineSeats = null) {
+      state.mode = mode;
+      state.onlineMode = (mode === 'online');
+      state.scores = [0, 0];
+      state.round = 1;
+      state.particles = [];
+      if (onlineSeats && onlineSeats.length >= 2) {
+        state.mySeat = net.mySeat;
+        state.names = [onlineSeats[0].nick, onlineSeats[1].nick];
+      } else if (mode === 'bot') {
+        state.mySeat = 0;
+        state.names = ['YOU', 'ROPE BOT'];
+      } else {
+        state.mySeat = 0;
+        state.names = ['PLAYER 1', 'PLAYER 2'];
+      }
+      document.getElementById('modeBadge').textContent = `${mode.toUpperCase()} • FIRST TO 3 PTS`;
+      document.getElementById('winnerModal').classList.remove('open');
+      startRound();
+    }
+
+    function startRound() {
+      state.ropePos = 0;
+      state.phase = 'PLAYING';
+      state.p1Lean = 0;
+      state.p2Lean = 0;
+      state.botTimer = 0;
+      updateHUD();
+      showToast(`ROUND ${state.round} — PULL!`);
+    }
+
+    function updateHUD() {
+      document.getElementById('p1Name').textContent = state.names[0];
+      document.getElementById('p2Name').textContent = state.names[1];
+      document.getElementById('p1Dots').textContent = '●'.repeat(state.scores[0]) + '○'.repeat(3 - state.scores[0]);
+      document.getElementById('p2Dots').textContent = '●'.repeat(state.scores[1]) + '○'.repeat(3 - state.scores[1]);
+      document.getElementById('roundLabel').textContent = `RD ${state.round}`;
+
+      const hint = document.getElementById('tapHint');
+      if (state.mode === 'local') hint.textContent = '◀ P1 TAP LEFT SIDE  |  P2 TAP RIGHT SIDE ▶';
+      else if (state.onlineMode) hint.textContent = `TAP FAST TO PULL FOR ${state.names[state.mySeat]}!`;
+      else hint.textContent = 'TAP FAST ANYWHERE TO PULL!';
+    }
+
+    function showToast(txt) {
+      const t = document.getElementById('toastMid');
+      t.textContent = txt; t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 1300);
+    }
+
+    function spawnDust(x, y, color) {
+      for (let i = 0; i < 4; i++) {
+        state.particles.push({
+          x, y,
+          vx: (Math.random() - 0.5) * 3.5,
+          vy: -Math.random() * 2.5 - 0.5,
+          life: 1,
+          color
+        });
+      }
+    }
+
+    function applyPull(side) {
+      if (state.phase !== 'PLAYING' || window.__GAME_PAUSED) return;
+      if (side === 0) {
+        state.ropePos -= PULL_STEP;
+        state.p1Lean = 1;
+        spawnDust(W * 0.25, H * 0.62, '#ff3b56');
+      } else {
+        state.ropePos += PULL_STEP;
+        state.p2Lean = 1;
+        spawnDust(W * 0.75, H * 0.62, '#38bdf8');
+      }
+      state.shake = 3;
+      sfx.pull(side === 0);
+
+      if (state.ropePos <= -WIN_LIMIT) {
+        state.ropePos = -WIN_LIMIT;
+        winRound(0);
+      } else if (state.ropePos >= WIN_LIMIT) {
+        state.ropePos = WIN_LIMIT;
+        winRound(1);
+      }
+    }
+
+    function winRound(winnerSide) {
+      if (state.phase !== 'PLAYING') return;
+      state.phase = 'ROUND_END';
+      state.scores[winnerSide]++;
+      state.shake = 10;
+      updateHUD();
+
+      if (state.scores[winnerSide] >= 3) {
+        state.phase = 'GAME_OVER';
+        sfx.win();
+        showToast(`🏆 ${state.names[winnerSide]} WINS MATCH!`);
+        setTimeout(() => {
+          document.getElementById('winnerTitle').textContent = `${state.names[winnerSide]} WINS!`;
+          document.getElementById('winnerSub').textContent = `Final Score: ${state.scores[0]} - ${state.scores[1]} (First to 3)!`;
+          document.getElementById('winnerModal').classList.add('open');
+        }, 900);
+      } else {
+        sfx.roundWin();
+        showToast(`+1 PT TO ${state.names[winnerSide]}!`);
+        setTimeout(() => {
+          state.round++;
+          startRound();
+        }, 1600);
+      }
+    }
+
+    // Draw Pixel Puller Character
+    function drawPuller(x, y, dir, color, shirtDark, leanAmt) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(dir, 1); // dir = 1 faces right (pulling left), -1 faces left (pulling right)
+      ctx.rotate(-0.18 - leanAmt * 0.24);
+
+      // Legs
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(-16, 18, 12, 22);
+      ctx.fillRect(4, 18, 12, 22);
+      // Shoes
+      ctx.fillStyle = '#ffd036';
+      ctx.fillRect(-18, 36, 16, 8);
+      ctx.fillRect(4, 36, 16, 8);
+
+      // Torso
+      ctx.fillStyle = color;
+      ctx.fillRect(-16, -16, 32, 36);
+      ctx.fillStyle = shirtDark;
+      ctx.fillRect(-16, 8, 32, 12);
+
+      // Head
+      ctx.fillStyle = '#fde68a';
+      ctx.fillRect(-12, -40, 24, 24);
+      // Headband
+      ctx.fillStyle = color;
+      ctx.fillRect(-13, -36, 26, 6);
+      // Eye
+      ctx.fillStyle = '#090612';
+      ctx.fillRect(4, -28, 5, 5);
+
+      // Arms gripping rope
+      ctx.fillStyle = '#fde68a';
+      ctx.fillRect(10, -8, 22, 10);
+
+      // Effort sweat drop when leaning
+      if (leanAmt > 0.3) {
+        ctx.fillStyle = '#38bdf8';
+        ctx.fillRect(-18, -36, 5, 7);
+      }
+
+      ctx.restore();
+    }
+
+    function renderLoop() {
+      requestAnimationFrame(renderLoop);
+
+      // Bot AI Tapper
+      if (state.mode === 'bot' && state.phase === 'PLAYING' && !window.__GAME_PAUSED) {
+        state.botTimer++;
+        const interval = 17 + Math.floor(Math.sin(performance.now() * 0.004) * 3);
+        if (state.botTimer >= interval) {
+          state.botTimer = 0;
+          applyPull(1);
+        }
+      }
+
+      state.p1Lean *= 0.85;
+      state.p2Lean *= 0.85;
+      state.shake *= 0.82;
+
+      ctx.save();
+      ctx.scale(DPR, DPR);
+      if (state.shake > 0.3) {
+        ctx.translate((Math.random() - 0.5) * state.shake, (Math.random() - 0.5) * state.shake);
+      }
+
+      // Background Split (Left Red tint, Right Blue tint)
+      const bg = ctx.createLinearGradient(0, 0, W, 0);
+      bg.addColorStop(0, '#2a0d1b');
+      bg.addColorStop(0.5, '#120d26');
+      bg.addColorStop(1, '#0c1f38');
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, W, H);
+
+      const groundY = H * 0.66;
+      const centerX = W / 2;
+      const halfSpan = Math.min(W * 0.41, 340); // Equal distance from center to Left/Right Win Borders!
+      const leftBorderX = centerX - halfSpan;
+      const rightBorderX = centerX + halfSpan;
+
+      // Ground Arena Floor
+      ctx.fillStyle = '#1b1433';
+      ctx.fillRect(0, groundY, W, H - groundY);
+      ctx.fillStyle = '#312554';
+      ctx.fillRect(0, groundY, W, 6);
+
+      // Equal Win Borders (Left Red Border & Right Cyan Border)
+      ctx.fillStyle = 'rgba(255, 59, 86, 0.25)';
+      ctx.fillRect(0, 0, leftBorderX, groundY);
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.25)';
+      ctx.fillRect(rightBorderX, 0, W - rightBorderX, groundY);
+
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = '#ff3b56';
+      ctx.beginPath(); ctx.moveTo(leftBorderX, 60); ctx.lineTo(leftBorderX, groundY + 24); ctx.stroke();
+
+      ctx.strokeStyle = '#38bdf8';
+      ctx.beginPath(); ctx.moveTo(rightBorderX, 60); ctx.lineTo(rightBorderX, groundY + 24); ctx.stroke();
+
+      // Center Line
+      ctx.setLineDash([8, 8]);
+      ctx.strokeStyle = 'rgba(255, 255, 255, 0.35)';
+      ctx.lineWidth = 2;
+      ctx.beginPath(); ctx.moveTo(centerX, 75); ctx.lineTo(centerX, groundY + 24); ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Border Labels
+      ctx.font = 'bold 10px Silkscreen, monospace';
+      ctx.textAlign = 'center';
+      ctx.fillStyle = '#ff8fa3';
+      ctx.fillText('P1 WIN', leftBorderX, groundY + 42);
+      ctx.fillStyle = '#7dd3fc';
+      ctx.fillText('P2 WIN', rightBorderX, groundY + 42);
+
+      // Rope Flag World Position
+      const flagX = centerX + (state.ropePos / WIN_LIMIT) * halfSpan;
+      const ropeY = groundY - 46;
+
+      // Characters positioned near their sides, shifting slightly with rope
+      const p1X = Math.max(36, flagX - Math.min(190, W * 0.31));
+      const p2X = Math.min(W - 36, flagX + Math.min(190, W * 0.31));
+
+      // Thick Braided Pixel Rope
+      ctx.strokeStyle = '#78350f';
+      ctx.lineWidth = 12;
+      ctx.beginPath();
+      ctx.moveTo(p1X - 40, ropeY);
+      ctx.lineTo(p2X + 40, ropeY);
+      ctx.stroke();
+
+      ctx.strokeStyle = '#eab308';
+      ctx.lineWidth = 6;
+      ctx.setLineDash([10, 6]);
+      ctx.beginPath();
+      ctx.moveTo(p1X - 40, ropeY);
+      ctx.lineTo(p2X + 40, ropeY);
+      ctx.stroke();
+      ctx.setLineDash([]);
+
+      // Center Rope Marker Flag (must touch Left or Right Border!)
+      ctx.fillStyle = '#ffd036';
+      ctx.fillRect(flagX - 6, ropeY - 18, 12, 36);
+      ctx.strokeStyle = '#090612';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(flagX - 6, ropeY - 18, 12, 36);
+      ctx.fillStyle = '#ff3b56';
+      ctx.beginPath();
+      ctx.moveTo(flagX, ropeY + 18);
+      ctx.lineTo(flagX - 8, ropeY + 32);
+      ctx.lineTo(flagX + 8, ropeY + 32);
+      ctx.closePath();
+      ctx.fill();
+
+      // Puller Characters
+      drawPuller(p1X, groundY - 40, 1, '#ff3b56', '#be123c', state.p1Lean);
+      drawPuller(p2X, groundY - 40, -1, '#38bdf8', '#0369a1', state.p2Lean);
+
+      // Tap Dust Particles
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const pt = state.particles[i];
+        pt.x += pt.vx; pt.y += pt.vy; pt.life -= 0.05;
+        if (pt.life <= 0) { state.particles.splice(i, 1); continue; }
+        ctx.globalAlpha = pt.life;
+        ctx.fillStyle = pt.color;
+        ctx.fillRect(pt.x, pt.y, 6, 6);
+        ctx.globalAlpha = 1;
+      }
+
+      // Top Progress Bar showing Rope Position between Equal Borders
+      const barW = Math.min(280, W * 0.68);
+      const barX = centerX - barW / 2;
+      const barY = 74;
+      ctx.fillStyle = 'rgba(10, 8, 24, 0.85)';
+      ctx.fillRect(barX, barY, barW, 12);
+      ctx.strokeStyle = 'rgba(255,255,255,0.35)';
+      ctx.lineWidth = 2;
+      ctx.strokeRect(barX, barY, barW, 12);
+      const dotX = centerX + (state.ropePos / WIN_LIMIT) * (barW / 2 - 6);
+      ctx.fillStyle = '#ffd036';
+      ctx.fillRect(dotX - 5, barY - 2, 10, 16);
+
+      ctx.restore();
+    }
+
+    // Multi-touch / Rapid Tap Controls
+    canvas.addEventListener('pointerdown', (e) => {
+      if (state.phase !== 'PLAYING' || window.__GAME_PAUSED) return;
+      if (state.mode === 'local') {
+        const side = e.clientX < W / 2 ? 0 : 1;
+        applyPull(side);
+      } else if (state.mode === 'bot') {
+        applyPull(0);
+      } else if (state.onlineMode) {
+        sendWS({ type: 'ROPE_PULL' });
+      }
+    });
+
+    // Gate, Countdown & Pause
+    const gateOverlay = document.getElementById('gateOverlay'), gateStartBox = document.getElementById('gateStartBox'), gateCountdownBox = document.getElementById('gateCountdownBox'), countdownNum = document.getElementById('countdownNum');
+    let chosenMode = 'bot';
+
+    function runCountdown(cb) {
+      gateOverlay.classList.add('open'); gateStartBox.style.display = 'none'; gateCountdownBox.style.display = 'block';
+      const steps = ['3', '2', '1', 'GO!']; let i = 0;
+      const nextStep = () => {
+        countdownNum.textContent = steps[i]; countdownNum.style.animation = 'none'; void countdownNum.offsetWidth; countdownNum.style.animation = 'cdPop 0.45s steps(4)';
+        sfx.countdown(steps[i] === 'GO!');
+        i++;
+        if (i < steps.length) setTimeout(nextStep, 600);
+        else setTimeout(() => { gateOverlay.classList.remove('open'); cb(); }, 400);
+      };
+      nextStep();
+    }
+
+    document.querySelectorAll('#gateModePills .mode-pill').forEach(b => b.addEventListener('click', () => {
+      chosenMode = b.dataset.gm;
+      document.querySelectorAll('#gateModePills .mode-pill').forEach(x => x.classList.toggle('selected', x === b));
+    }));
+    document.getElementById('btnGatePlay').addEventListener('click', () => {
+      sfx.init(); runCountdown(() => startMatch(chosenMode, null));
+    });
+
+    // Online WS Client
+    function getDefaultServerURL() {
+      if (window.location.protocol === 'http:' || window.location.protocol === 'https:') {
+        const h = window.location.host;
+        if (h && !h.includes('googleusercontent') && !h.includes('about:')) return (window.location.protocol === 'https:' ? 'wss://' : 'ws://') + h;
+      }
+      return '';
+    }
+    function sendWS(obj) { if (net.ws && net.ws.readyState === WebSocket.OPEN) net.ws.send(JSON.stringify(obj)); }
+
+    function connectAndSend(payload) {
+      const url = document.getElementById('inpServer').value.trim(), st = document.getElementById('onlineStatus');
+      if (!url) { st.textContent = 'Paste your Server wss:// URL!'; return; }
+      if (net.ws) try { net.ws.close(); } catch (_) {}
+      st.textContent = 'Connecting...';
+      try {
+        const ws = new WebSocket(url); net.ws = ws;
+        ws.onopen = () => { st.textContent = 'Connected! Joining room...'; sendWS(payload); };
+        ws.onerror = () => { st.textContent = 'Connection failed. Check URL!'; };
+        ws.onmessage = (ev) => {
+          let msg; try { msg = JSON.parse(ev.data); } catch (_) { return; }
+          if (msg.type === 'PAUSE') { setPausedState(true, msg.nick || 'PLAYER', true); return; }
+          if (msg.type === 'RESUME') { setPausedState(false, null, true); return; }
+          if (msg.type === 'ERROR') { st.textContent = 'Error: ' + msg.message; return; }
+          if (msg.type === 'ROOM_UPDATE') {
+            net.roomCode = msg.code;
+            if (typeof msg.yourSeat === 'number') net.mySeat = msg.yourSeat;
+            net.isHost = (net.mySeat === msg.hostSeat);
+            st.textContent = `Room ${msg.code} (${msg.seats.length}/2 players)`;
+            document.getElementById('onlineLobbyList').innerHTML = msg.seats.map(s => `
+              <div class="setup-row"><span>🪢 ${s.nick}</span><span>${s.seat === msg.hostSeat ? 'HOST' : 'READY'}</span></div>
+            `).join('');
+            document.getElementById('btnStartOnline').style.display = (net.isHost && msg.seats.length === 2) ? 'inline-flex' : 'none';
+          }
+          if (msg.type === 'START_GAME') {
+            document.getElementById('onlineModal').classList.remove('open');
+            runCountdown(() => startMatch('online', msg.seats));
+          }
+          if (msg.type === 'ROPE_PULL') applyPull(msg.seat);
+        };
+      } catch (_) { st.textContent = 'Invalid WebSocket URL.'; }
+    }
+
+    const onlineModal = document.getElementById('onlineModal');
+    document.getElementById('btnOnline').addEventListener('click', () => {
+      gateOverlay.classList.remove('open');
+      const def = getDefaultServerURL(), inp = document.getElementById('inpServer');
+      if (def && !inp.value) inp.value = def;
+      onlineModal.classList.add('open');
+    });
+    document.getElementById('btnCloseOnline').addEventListener('click', () => onlineModal.classList.remove('open'));
+    document.getElementById('btnCreateRoom').addEventListener('click', () => connectAndSend({ type: 'CREATE', game: 'pullrope', nick: document.getElementById('inpNick').value.trim() || 'PULLER' }));
+    document.getElementById('btnJoinRoom').addEventListener('click', () => {
+      const code = document.getElementById('inpRoom').value.trim().toUpperCase();
+      if (code.length < 4) { document.getElementById('onlineStatus').textContent = 'Enter 4-letter Room Code!'; return; }
+      connectAndSend({ type: 'JOIN', game: 'pullrope', nick: document.getElementById('inpNick').value.trim() || 'PULLER', code });
+    });
+    document.getElementById('btnStartOnline').addEventListener('click', () => sendWS({ type: 'START_GAME' }));
+    document.getElementById('btnNewGame').addEventListener('click', () => {
+      gateStartBox.style.display = 'block'; gateCountdownBox.style.display = 'none'; gateOverlay.classList.add('open');
+    });
+    document.getElementById('btnPlayAgain').addEventListener('click', () => {
+      if (state.onlineMode && net.isHost) sendWS({ type: 'START_GAME' });
+      else runCountdown(() => startMatch(chosenMode, null));
+    });
+    document.getElementById('btnSound').addEventListener('click', (e) => { sfx.enabled = !sfx.enabled; e.currentTarget.textContent = sfx.enabled ? '🔊 SFX' : '🔇 MUTE'; });
+
+    // Shared Pause + Main Menu + Online Pause Sync
+    window.__GAME_PAUSED = false;
+    const pauseFab = document.getElementById('pauseFab'), topMenu = document.querySelector('.hud-top');
+    const btnResumeMenu = document.getElementById('btnResumeMenu'), btnMainMenu = document.getElementById('btnMainMenu');
+    const remotePauseBanner = document.getElementById('remotePauseBanner'), remotePauseText = document.getElementById('remotePauseText'), btnRemoteResume = document.getElementById('btnRemoteResume');
+
+    function setPausedState(paused, byName = null, fromNet = false) {
+      window.__GAME_PAUSED = paused;
+      if (paused) {
+        if (fromNet && byName) { remotePauseText.textContent = `PAUSED BY ${byName}`; remotePauseBanner.classList.add('open'); topMenu.classList.remove('menu-open'); }
+        else topMenu.classList.add('menu-open');
+      } else { topMenu.classList.remove('menu-open'); remotePauseBanner.classList.remove('open'); }
+    }
+
+    pauseFab.addEventListener('click', () => {
+      const next = !window.__GAME_PAUSED; setPausedState(next, null, false);
+      if (state.onlineMode) sendWS({ type: next ? 'PAUSE' : 'RESUME' });
+    });
+    btnResumeMenu.addEventListener('click', () => { setPausedState(false, null, false); if (state.onlineMode) sendWS({ type: 'RESUME' }); });
+    btnRemoteResume.addEventListener('click', () => { setPausedState(false, null, false); if (state.onlineMode) sendWS({ type: 'RESUME' }); });
+    btnMainMenu.addEventListener('click', () => { window.location.href = '/'; });
+    topMenu.querySelectorAll('.px-btn').forEach(b => {
+      if (b.id !== 'btnResumeMenu' && b.id !== 'btnSound' && b.id !== 'btnMainMenu') b.addEventListener('click', () => setPausedState(false, null, false));
+    });
+
+    window.addEventListener('load', renderLoop);
+  })();
+  </script>
+</body>
+</html>

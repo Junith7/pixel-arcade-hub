@@ -1,0 +1,949 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>PIXEL ANIMAL STACK — Balance Tower</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/matter-js/0.19.0/matter.min.js"></script>
+  <style>
+    :root {
+      --bg-void: #0b0a18;
+      --glass-bg: rgba(18, 14, 36, 0.82);
+      --gold: #ffd036;
+      --text-main: #f9f6ee;
+      --text-dim: #a99ec9;
+    }
+
+    * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: var(--bg-void); color: var(--text-main);
+      font-family: 'Silkscreen', 'Courier New', monospace;
+    }
+
+    #gameCanvas {
+      position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1; touch-action: none;
+      display: block;
+    }
+
+    .glass-panel {
+      background: var(--glass-bg);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 2px solid rgba(255,255,255,0.2);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.7);
+    }
+
+    .pause-fab {
+      position: fixed; top: 10px; right: 10px; z-index: 45;
+      width: 38px; height: 38px; padding: 0;
+      font-size: 15px; background: rgba(18,13,36,0.9);
+      border: 2px solid #ffd036; color: #ffea8a;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.65);
+      cursor: pointer; display: grid; place-items: center;
+    }
+
+    .hud-top { display: none !important; }
+    .hud-top.menu-open {
+      display: flex !important; position: fixed !important;
+      top: 50% !important; left: 50% !important; transform: translate(-50%, -50%) !important;
+      width: min(92vw, 380px) !important; flex-direction: column !important;
+      align-items: stretch !important; gap: 14px !important; padding: 20px !important;
+      z-index: 55 !important; background: rgba(18,13,36,0.97) !important;
+      border: 3px solid #ffd036 !important;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.92), 0 0 0 9999px rgba(6,4,14,0.72) !important;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-icon { width: 28px; height: 28px; display: grid; place-items: center; background: #20e386; color: #052e16; border: 2px solid #fff; font-size: 16px; }
+    .brand-title { font-family: 'Press Start 2P', monospace; font-size: 11px; color: #ffea8a; }
+    .brand-sub { font-size: 10px; color: var(--text-dim); margin-top: 2px; }
+    .top-btns { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+
+    .px-btn {
+      font-family: 'Silkscreen', monospace; font-weight: 700; font-size: 12px;
+      padding: 9px 12px; background: rgba(44,34,78,0.85); color: var(--text-main);
+      border: 2px solid rgba(180,165,230,0.42); box-shadow: 0 3px 0 #090612;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .px-btn:active { transform: translateY(2px); }
+    .px-btn.gold { background: linear-gradient(180deg, #ffd75e, #d48e15); color: #211000; border-color: #fff6be; }
+    .px-btn.cyan { background: linear-gradient(180deg, #38bdf8, #156eb8); color: #fff; border-color: #bae6fd; }
+    .px-btn.green { background: linear-gradient(180deg, #34d399, #059669); color: #032217; border-color: #a7f3d0; }
+
+    /* Top Roster & Stack Height */
+    .roster-bar {
+      position: fixed; top: 10px; left: 10px; right: 56px; z-index: 10;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+      padding: 6px 10px; max-width: 680px; pointer-events: none;
+    }
+    .roster-players { display: flex; gap: 6px; flex-wrap: wrap; }
+    .p-badge {
+      display: flex; align-items: center; gap: 5px; padding: 4px 8px;
+      background: rgba(10,8,24,0.8); border: 2px solid rgba(255,255,255,0.16); font-size: 11px;
+    }
+    .p-badge.active { border-color: #ffea8a; box-shadow: 0 0 10px rgba(255,234,138,0.35); }
+    .stack-stat { font-family: 'Press Start 2P', monospace; font-size: 10px; color: #a5f3fc; }
+
+    .toast-mid {
+      position: fixed; top: 68px; left: 50%; transform: translateX(-50%); z-index: 15;
+      padding: 8px 16px; font-family: 'Press Start 2P', monospace; font-size: 11px;
+      color: #ffea8a; background: rgba(18,12,34,0.92); border: 2px solid #ffd036;
+      display: none; pointer-events: none; text-align: center;
+    }
+    .toast-mid.show { display: block; }
+
+    /* Bottom Controls Bar (Move + Rotate + Drop) */
+    .ctrl-dock {
+      position: fixed; bottom: 10px; left: 50%; transform: translateX(-50%); z-index: 12;
+      display: flex; align-items: center; gap: 8px; padding: 8px 12px;
+      max-width: 96vw; flex-wrap: wrap; justify-content: center;
+    }
+    .ctrl-dock .px-btn { padding: 10px 12px; font-size: 12px; }
+    .angle-pill {
+      font-family: 'Press Start 2P', monospace; font-size: 10px; color: #ffea8a;
+      min-width: 48px; text-align: center;
+    }
+
+    /* Gate, Countdown & Pause */
+    .gate-overlay {
+      position: fixed; inset: 0; z-index: 60; background: rgba(6,4,14,0.85); backdrop-filter: blur(10px);
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .gate-overlay.open { display: flex; }
+    .gate-card {
+      width: 100%; max-width: 390px; text-align: center; background: rgba(18,13,36,0.96);
+      border: 3px solid var(--gold); padding: 24px 20px; box-shadow: 0 18px 48px rgba(0,0,0,0.85);
+    }
+    .countdown-num { font-family: 'Press Start 2P', monospace; font-size: 64px; color: #ffea8a; text-shadow: 4px 4px 0 #4d2c00; animation: cdPop 0.5s steps(4); }
+    @keyframes cdPop { 0% { transform: scale(1.6); opacity: 0.4; } 100% { transform: scale(1); opacity: 1; } }
+
+    .remote-pause-banner {
+      position: fixed; inset: 0; z-index: 54; background: rgba(6,4,14,0.72); backdrop-filter: blur(6px);
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .remote-pause-banner.open { display: flex; }
+    .remote-pause-card { text-align: center; background: rgba(18,13,36,0.96); border: 3px solid #ffd036; padding: 22px 24px; max-width: 340px; width: 100%; }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(6,4,12,0.8); backdrop-filter: blur(6px);
+      display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box { width: 100%; max-width: 440px; background: rgba(18,13,36,0.96); border: 3px solid var(--gold); padding: 18px; }
+    .modal-title { font-family: 'Press Start 2P', monospace; font-size: 13px; color: #ffea8a; margin: 0 0 12px 0; }
+    .mode-pills { display: flex; gap: 6px; justify-content: center; margin-bottom: 14px; }
+    .mode-pill { font-family: 'Silkscreen', monospace; font-size: 11px; font-weight: 700; padding: 6px 10px; background: #100c22; color: var(--text-dim); border: 2px solid rgba(255,255,255,0.2); cursor: pointer; }
+    .mode-pill.selected { background: #ffea8a; color: #211000; border-color: #fff; }
+    .px-field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 9px; }
+    .px-field label { font-size: 11px; color: var(--text-dim); }
+    .px-input { width: 100%; padding: 7px 9px; background: rgba(8,6,18,0.9); border: 2px solid rgba(255,255,255,0.22); color: #fff; font-family: 'Silkscreen', monospace; font-size: 12px; outline: none; }
+    .online-status { padding: 8px; background: rgba(8,6,18,0.8); border: 2px solid rgba(255,255,255,0.15); font-size: 11px; color: #a5f3fc; margin-top: 8px; min-height: 32px; }
+    .setup-row { display: flex; align-items: center; justify-content: space-between; padding: 7px 9px; background: rgba(38,29,64,0.7); border: 2px solid rgba(255,255,255,0.14); font-size: 12px; margin-top: 6px; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+  <canvas id="gameCanvas"></canvas>
+
+  <header class="hud-top glass-panel">
+    <div class="brand">
+      <div class="brand-icon">🐘</div>
+      <div>
+        <div class="brand-title">PIXEL ANIMAL STACK</div>
+        <div class="brand-sub" id="modeBadge">VS BOT • SLIM BEAM</div>
+      </div>
+    </div>
+    <div class="top-btns">
+      <button class="px-btn gold" id="btnResumeMenu">▶ RESUME</button>
+      <button class="px-btn" id="btnMainMenu">🏠 MAIN MENU</button>
+      <button class="px-btn cyan" id="btnOnline">🌐 ONLINE</button>
+      <button class="px-btn" id="btnSound">🔊 SFX</button>
+      <button class="px-btn gold" id="btnNewGame">✦ NEW / MODE</button>
+    </div>
+  </header>
+
+  <div class="roster-bar glass-panel">
+    <div class="roster-players" id="rosterPlayers"></div>
+    <div class="stack-stat" id="stackStat">STACK: 0</div>
+  </div>
+  <div class="toast-mid" id="toastMid">TURN!</div>
+
+  <div class="ctrl-dock glass-panel" id="ctrlDock">
+    <button class="px-btn" id="btnLeft" title="Move Left">◀</button>
+    <button class="px-btn" id="btnRight" title="Move Right">▶</button>
+    <button class="px-btn cyan" id="btnRotL" title="Rotate Left">⟲</button>
+    <span class="angle-pill" id="angleLabel">0°</span>
+    <button class="px-btn cyan" id="btnRotR" title="Rotate Right">⟳</button>
+    <button class="px-btn green" id="btnDrop">⬇ DROP</button>
+  </div>
+
+  <!-- Play Gate & 3-2-1 Countdown -->
+  <div class="gate-overlay open" id="gateOverlay">
+    <div class="gate-card" id="gateStartBox">
+      <div style="font-size:36px; margin-bottom:10px;">🐘🦒🪵</div>
+      <h2 class="modal-title" style="margin-bottom:8px;">PIXEL ANIMAL STACK</h2>
+      <div style="font-size:12px; color:#a99ec9; margin-bottom:14px;">Balance Animal Statues on the Slim Wood!<br/>Drop One &amp; You're Out!</div>
+      <div class="mode-pills" id="gateModePills">
+        <button class="mode-pill selected" data-gm="bot">VS BOT</button>
+        <button class="mode-pill" data-gm="local">2P LOCAL</button>
+      </div>
+      <button class="px-btn gold" id="btnGatePlay" style="width:100%; justify-content:center; padding:13px; font-family:'Press Start 2P',monospace; font-size:13px;">▶ PLAY</button>
+    </div>
+    <div class="gate-card" id="gateCountdownBox" style="display:none; background:transparent; border:none; box-shadow:none;">
+      <div class="countdown-num" id="countdownNum">3</div>
+    </div>
+  </div>
+
+  <div class="remote-pause-banner" id="remotePauseBanner">
+    <div class="remote-pause-card">
+      <div style="font-size:32px; margin-bottom:8px;">⏸</div>
+      <div class="modal-title" id="remotePauseText" style="margin-bottom:14px;">PAUSED BY PLAYER</div>
+      <button class="px-btn gold" id="btnRemoteResume" style="width:100%; justify-content:center;">▶ RESUME</button>
+    </div>
+  </div>
+
+  <!-- Online + Bot Lobby Modal -->
+  <div class="modal-backdrop" id="onlineModal">
+    <div class="modal-box">
+      <h2 class="modal-title">🌐 ONLINE ANIMAL STACK (4P)</h2>
+      <div class="px-field">
+        <label for="inpNick">YOUR NICKNAME</label>
+        <input class="px-input" id="inpNick" maxlength="12" value="STACKER" />
+      </div>
+      <div class="px-field">
+        <label for="inpServer">SERVER URL (AUTO-FILLED ON WEBSITE)</label>
+        <input class="px-input" id="inpServer" placeholder="wss://your-server.onrender.com" />
+      </div>
+      <div style="display:flex; gap:8px; align-items:flex-end;">
+        <div class="px-field" style="flex:1; margin-bottom:0;">
+          <label for="inpRoom">ROOM CODE</label>
+          <input class="px-input" id="inpRoom" maxlength="4" placeholder="ABCD" style="text-transform:uppercase;" />
+        </div>
+        <button class="px-btn cyan" id="btnJoinRoom">JOIN</button>
+        <button class="px-btn gold" id="btnCreateRoom">CREATE</button>
+      </div>
+      <div class="online-status" id="onlineStatus">Create a room, add Bots (up to 4P), and play!</div>
+      <div id="onlineLobbyList"></div>
+      <div class="modal-actions">
+        <button class="px-btn cyan" id="btnAddBot" style="display:none;">🤖 + ADD BOT</button>
+        <button class="px-btn" id="btnCloseOnline">CLOSE</button>
+        <button class="px-btn gold" id="btnStartOnline" style="display:none;">START MATCH ▶</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Winner Modal -->
+  <div class="modal-backdrop" id="winnerModal">
+    <div class="modal-box" style="text-align:center;">
+      <div style="font-size:40px; margin-bottom:8px;">🏆</div>
+      <h2 class="modal-title" id="winnerTitle">YOU WIN!</h2>
+      <div style="font-size:12px; color:#a99ec9; margin-bottom:14px;" id="winnerSub">Tower collapsed!</div>
+      <div class="modal-actions" style="justify-content:center;">
+        <button class="px-btn gold" id="btnPlayAgain">PLAY AGAIN ▶</button>
+      </div>
+    </div>
+  </div>
+
+  <button class="pause-fab" id="pauseFab" title="Menu / Pause">⏸</button>
+
+  <script>
+  (() => {
+    'use strict';
+
+    const P_COLORS = ['#ff3b56', '#38bdf8', '#20e386', '#ffd036'];
+
+    class StackAudio {
+      constructor() { this.ctx = null; this.enabled = true; }
+      init() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) this.ctx = new AC();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+      }
+      tone(freq, dur, type = 'square', vol = 0.11, slide = null, delay = 0) {
+        if (!this.enabled) return;
+        this.init(); if (!this.ctx) return;
+        const t = this.ctx.currentTime + delay, osc = this.ctx.createOscillator(), g = this.ctx.createGain();
+        osc.type = type; osc.frequency.setValueAtTime(freq, t);
+        if (slide) osc.frequency.exponentialRampToValueAtTime(slide, t + dur);
+        g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        osc.connect(g); g.connect(this.ctx.destination);
+        osc.start(t); osc.stop(t + dur + 0.01);
+      }
+      rotate() { this.tone(540, 0.04, 'triangle', 0.08, 660); }
+      drop() { this.tone(320, 0.11, 'triangle', 0.12, 180); }
+      land() { this.tone(170, 0.08, 'triangle', 0.13, 110); }
+      settled() { this.tone(523, 0.07, 'square', 0.1); this.tone(659, 0.09, 'square', 0.11, null, 0.06); }
+      fall() { this.tone(300, 0.25, 'sawtooth', 0.15, 75); }
+      countdown(go) { this.tone(go ? 880 : 440, go ? 0.2 : 0.1, 'square', 0.13); }
+      win() { [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.15, 'square', 0.14, null, i * 0.09)); }
+    }
+    const sfx = new StackAudio();
+
+    // 10 Distinct Animal Statues (compound local box parts: [dx, dy, w, h, color, isAccent])
+    const ANIMALS = [
+      {
+        name: 'ELEPHANT', emoji: '🐘', baseColor: '#7c8ea6', shade: '#56677d',
+        parts: [
+          { x: 0, y: -6, w: 72, h: 42 },      // body
+          { x: -24, y: 24, w: 18, h: 20 },    // back leg
+          { x: 18, y: 24, w: 18, h: 20 },     // front leg
+          { x: 42, y: -8, w: 20, h: 32 },     // head
+          { x: 54, y: 12, w: 10, h: 26 }      // trunk
+        ]
+      },
+      {
+        name: 'GIRAFFE', emoji: '🦒', baseColor: '#eab308', shade: '#a16207',
+        parts: [
+          { x: -4, y: 8, w: 50, h: 28 },      // body
+          { x: -22, y: 32, w: 12, h: 24 },    // back leg
+          { x: 14, y: 32, w: 12, h: 24 },     // front leg
+          { x: 16, y: -28, w: 16, h: 52 },    // long neck
+          { x: 24, y: -54, w: 24, h: 16 }     // head
+        ]
+      },
+      {
+        name: 'CROCODILE', emoji: '🐊', baseColor: '#22c55e', shade: '#15803d',
+        parts: [
+          { x: 0, y: 0, w: 104, h: 24 },      // long flat body
+          { x: -34, y: 16, w: 16, h: 12 },    // back leg
+          { x: 28, y: 16, w: 16, h: 12 },     // front leg
+          { x: 52, y: -4, w: 26, h: 16 }      // snout
+        ]
+      },
+      {
+        name: 'HIPPO', emoji: '🦛', baseColor: '#9474b8', shade: '#6b4c8c',
+        parts: [
+          { x: 0, y: -2, w: 76, h: 40 },      // chunky body
+          { x: -24, y: 24, w: 20, h: 16 },    // back leg
+          { x: 22, y: 24, w: 20, h: 16 },     // front leg
+          { x: 42, y: 2, w: 22, h: 26 }      // snout
+        ]
+      },
+      {
+        name: 'PENGUIN', emoji: '🐧', baseColor: '#334155', shade: '#0f172a',
+        parts: [
+          { x: 0, y: 0, w: 42, h: 56 },       // upright body
+          { x: -10, y: 32, w: 16, h: 10 },    // foot L
+          { x: 10, y: 32, w: 16, h: 10 },     // foot R
+          { x: 24, y: -14, w: 14, h: 10 }     // beak
+        ]
+      },
+      {
+        name: 'LION', emoji: '🦁', baseColor: '#f59e0b', shade: '#b45309',
+        parts: [
+          { x: -6, y: 2, w: 62, h: 32 },      // body
+          { x: -28, y: 24, w: 14, h: 18 },    // back leg
+          { x: 16, y: 24, w: 14, h: 18 },     // front leg
+          { x: 30, y: -10, w: 34, h: 34 }     // big mane head
+        ]
+      },
+      {
+        name: 'RHINO', emoji: '🦏', baseColor: '#9ca3af', shade: '#4b5563',
+        parts: [
+          { x: -4, y: 0, w: 70, h: 36 },      // body
+          { x: -26, y: 24, w: 16, h: 16 },    // back leg
+          { x: 20, y: 24, w: 16, h: 16 },     // front leg
+          { x: 38, y: 0, w: 24, h: 24 },      // head
+          { x: 50, y: -14, w: 10, h: 14 }     // horn
+        ]
+      },
+      {
+        name: 'PANDA', emoji: '🐼', baseColor: '#e2e8f0', shade: '#1e293b',
+        parts: [
+          { x: 0, y: 6, w: 56, h: 42 },       // round body
+          { x: -18, y: 30, w: 18, h: 14 },    // leg L
+          { x: 18, y: 30, w: 18, h: 14 },     // leg R
+          { x: 0, y: -22, w: 36, h: 30 }      // big head
+        ]
+      },
+      {
+        name: 'BEAR', emoji: '🐻', baseColor: '#a16207', shade: '#713f12',
+        parts: [
+          { x: 0, y: 4, w: 58, h: 40 },       // body
+          { x: -18, y: 28, w: 16, h: 16 },    // leg L
+          { x: 18, y: 28, w: 16, h: 16 },     // leg R
+          { x: 14, y: -20, w: 30, h: 26 }     // head
+        ]
+      },
+      {
+        name: 'FLAMINGO', emoji: '🦩', baseColor: '#fb7185', shade: '#be123c',
+        parts: [
+          { x: -6, y: 0, w: 46, h: 26 },      // body
+          { x: -4, y: 26, w: 12, h: 30 },     // standing leg
+          { x: 20, y: -22, w: 12, h: 36 },    // neck
+          { x: 30, y: -36, w: 20, h: 14 }     // head+beak
+        ]
+      }
+    ];
+
+    const canvas = document.getElementById('gameCanvas');
+    const ctx = canvas.getContext('2d');
+    let W = 0, H = 0, DPR = 1;
+
+    function resizeCanvas() {
+      DPR = Math.min(window.devicePixelRatio || 1, 2);
+      W = window.innerWidth; H = window.innerHeight;
+      canvas.width = W * DPR; canvas.height = H * DPR;
+    }
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    // World coordinates: Center X = 0, Wood Beam at Y = 0
+    const BEAM_W = 320;
+    const BEAM_H = 22;
+    const FALL_Y = 260; // Below the slim wooden beam = OUT!
+
+    const { Engine, World, Bodies, Body, Events } = Matter;
+    let engine = Engine.create({ gravity: { x: 0, y: 0.46 } });
+    let beamBody = null;
+    let stackedBodies = []; // { body, animalIdx, ownerSeat }
+
+    let state = {
+      mode: 'bot',
+      onlineMode: false,
+      mySeat: 0,
+      players: [], // { seat, name, isBot, color }
+      turn: 0,
+      phase: 'HOLDING', // HOLDING | SETTLING | GAME_OVER
+      currentAnimalIdx: 0,
+      holdX: 0,
+      holdY: -220,
+      holdAngle: 0, // degrees
+      camY: -90,
+      targetCamY: -90,
+      settleTicks: 0,
+      stackCount: 0
+    };
+
+    let net = { ws: null, roomCode: null, isHost: false, mySeat: 0 };
+    let drag = { active: false, startX: 0, baseHoldX: 0 };
+
+    function initWorld() {
+      World.clear(engine.world, false);
+      Engine.clear(engine);
+      engine = Engine.create({ gravity: { x: 0, y: 0.46 } });
+      stackedBodies = [];
+
+      // Slim Wooden Plank resting flat on a small stone pedestal
+      beamBody = Bodies.rectangle(0, 0, BEAM_W, BEAM_H, {
+        isStatic: true,
+        friction: 0.96,
+        frictionStatic: 1.0,
+        restitution: 0.04,
+        label: 'WOOD_BEAM'
+      });
+      World.add(engine.world, beamBody);
+
+      Events.on(engine, 'collisionStart', (ev) => {
+        if (state.phase === 'SETTLING' && ev.pairs.length > 0) {
+          sfx.land();
+        }
+      });
+    }
+
+    function createAnimalBody(animalIdx, x, y, angleDeg) {
+      const def = ANIMALS[animalIdx];
+      const parts = def.parts.map(pt =>
+        Bodies.rectangle(x + pt.x, y + pt.y, pt.w, pt.h, {
+          friction: 0.92,
+          frictionStatic: 1.0,
+          restitution: 0.04,
+          density: 0.0022
+        })
+      );
+      const compound = Body.create({
+        parts,
+        friction: 0.92,
+        frictionStatic: 1.0,
+        restitution: 0.04,
+        frictionAir: 0.015
+      });
+      Body.setAngle(compound, (angleDeg * Math.PI) / 180);
+      return compound;
+    }
+
+    function getTowerTopY() {
+      let minY = -BEAM_H / 2;
+      for (const item of stackedBodies) {
+        if (item.body.bounds.min.y < minY) minY = item.body.bounds.min.y;
+      }
+      return minY;
+    }
+
+    function startMatch(mode, onlineSeats = null) {
+      state.mode = mode;
+      state.onlineMode = (mode === 'online');
+      state.turn = 0;
+      state.stackCount = 0;
+      state.camY = -110;
+      state.targetCamY = -110;
+
+      if (onlineSeats) {
+        state.mySeat = net.mySeat;
+        state.players = onlineSeats.map((s, i) => ({
+          seat: s.seat, name: s.nick, isBot: !!s.isBot, color: P_COLORS[i % 4]
+        }));
+      } else if (mode === 'bot') {
+        state.mySeat = 0;
+        state.players = [
+          { seat: 0, name: 'YOU', isBot: false, color: P_COLORS[0] },
+          { seat: 1, name: 'STACK BOT', isBot: true, color: P_COLORS[1] }
+        ];
+      } else {
+        state.mySeat = 0;
+        state.players = [
+          { seat: 0, name: 'PLAYER 1', isBot: false, color: P_COLORS[0] },
+          { seat: 1, name: 'PLAYER 2', isBot: false, color: P_COLORS[1] }
+        ];
+      }
+
+      initWorld();
+      document.getElementById('modeBadge').textContent = `${mode.toUpperCase()} • SLIM BEAM`;
+      document.getElementById('winnerModal').classList.remove('open');
+      spawnNextAnimal(0, Math.floor(Math.random() * ANIMALS.length));
+    }
+
+    function spawnNextAnimal(seat, animalIdx) {
+      state.turn = seat;
+      state.phase = 'HOLDING';
+      state.currentAnimalIdx = animalIdx;
+      const topY = getTowerTopY();
+      state.holdX = 0;
+      state.holdY = topY - 145;
+      state.holdAngle = 0;
+      state.targetCamY = Math.min(-110, topY - 60);
+      updateHUD();
+      maybeTriggerBot();
+    }
+
+    function isMyTurn() {
+      if (state.phase !== 'HOLDING' || window.__GAME_PAUSED) return false;
+      const p = state.players[state.turn];
+      if (!p) return false;
+      return state.onlineMode ? (!p.isBot && p.seat === state.mySeat) : !p.isBot;
+    }
+
+    function updateHUD() {
+      document.getElementById('rosterPlayers').innerHTML = state.players.map((p, idx) =>
+        `<div class="p-badge ${idx === state.turn ? 'active' : ''}"><span style="color:${p.color}; font-weight:700;">${p.name}</span></div>`
+      ).join('');
+      document.getElementById('stackStat').textContent = `STACK: ${state.stackCount}`;
+      document.getElementById('angleLabel').textContent = `${((state.holdAngle % 360) + 360) % 360}°`;
+      const mine = isMyTurn();
+      document.getElementById('ctrlDock').style.opacity = mine ? '1' : '0.45';
+      document.getElementById('ctrlDock').style.pointerEvents = mine ? 'auto' : 'none';
+    }
+
+    function showToast(txt) {
+      const t = document.getElementById('toastMid');
+      t.textContent = txt; t.classList.add('show');
+      setTimeout(() => t.classList.remove('show'), 1400);
+    }
+
+    function dropAnimal(x, angleDeg, animalIdx = state.currentAnimalIdx) {
+      if (state.phase !== 'HOLDING') return;
+      state.phase = 'SETTLING';
+      state.settleTicks = 0;
+      state.holdX = x;
+      state.holdAngle = angleDeg;
+      const body = createAnimalBody(animalIdx, x, state.holdY, angleDeg);
+      World.add(engine.world, body);
+      stackedBodies.push({ body, animalIdx, ownerSeat: state.turn });
+      sfx.drop();
+      updateHUD();
+    }
+
+    function maybeTriggerBot() {
+      const p = state.players[state.turn];
+      if (!p || !p.isBot || state.phase !== 'HOLDING') return;
+      if (state.onlineMode && !net.isHost) return;
+
+      setTimeout(() => {
+        if (window.__GAME_PAUSED) { maybeTriggerBot(); return; }
+        if (state.phase !== 'HOLDING' || state.players[state.turn]?.seat !== p.seat) return;
+
+        // Smart Bot: aim near top-most body or beam center with slight safe random offset
+        let targetX = (Math.random() - 0.5) * 44;
+        if (stackedBodies.length > 0) {
+          let highest = stackedBodies[0].body;
+          for (const item of stackedBodies) {
+            if (item.body.position.y < highest.position.y) highest = item.body;
+          }
+          targetX = Math.max(-135, Math.min(135, highest.position.x + (Math.random() - 0.5) * 26));
+        }
+        const angles = [0, 0, 15, -15, 90, -90];
+        const ang = angles[Math.floor(Math.random() * angles.length)];
+
+        if (state.onlineMode) {
+          sendWS({ type: 'ANIMAL_DROP', x: targetX, angle: ang, animalIdx: state.currentAnimalIdx });
+        } else {
+          dropAnimal(targetX, ang, state.currentAnimalIdx);
+        }
+      }, 1450);
+    }
+
+    function triggerOut(loserIdx) {
+      if (state.phase === 'GAME_OVER') return;
+      state.phase = 'GAME_OVER';
+      sfx.fall();
+      const loser = state.players[loserIdx];
+      showToast(`💥 ${loser.name} DROPPED IT!`);
+
+      setTimeout(() => {
+        sfx.win();
+        const others = state.players.filter((_, idx) => idx !== loserIdx);
+        const winText = others.length === 1 ? `${others[0].name} WINS!` : `${loser.name} IS OUT!`;
+        document.getElementById('winnerTitle').textContent = winText;
+        document.getElementById('winnerSub').textContent = `${loser.name} knocked the tower at ${state.stackCount} animals!`;
+        document.getElementById('winnerModal').classList.add('open');
+      }, 950);
+    }
+
+    function finishTurnSuccess() {
+      if (state.phase === 'WAIT_GAP') return;
+      state.phase = 'WAIT_GAP';
+      state.stackCount++;
+      sfx.settled();
+      showToast('BALANCED! NEXT IN 2s...');
+      updateHUD();
+
+      setTimeout(() => {
+        if (state.phase !== 'WAIT_GAP') return;
+        const nextTurn = (state.turn + 1) % state.players.length;
+        const nextAnimal = Math.floor(Math.random() * ANIMALS.length);
+
+        if (state.onlineMode) {
+          if (net.isHost) sendWS({ type: 'ANIMAL_NEXT', nextTurn, nextAnimal });
+        } else {
+          spawnNextAnimal(nextTurn, nextAnimal);
+        }
+      }, 2000);
+    }
+
+    // Drawing Helpers (Pixel Statue Style)
+    function drawAnimalStatue(def, x, y, angleRad, alpha = 1) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angleRad);
+      ctx.globalAlpha = alpha;
+
+      // Pixel-art block parts with stone-statue highlight & shadow border
+      def.parts.forEach((pt) => {
+        const px = pt.x - pt.w / 2;
+        const py = pt.y - pt.h / 2;
+        ctx.fillStyle = def.baseColor;
+        ctx.fillRect(px, py, pt.w, pt.h);
+
+        // Bottom/Right pixel shade
+        ctx.fillStyle = def.shade;
+        ctx.fillRect(px, py + pt.h - 4, pt.w, 4);
+        ctx.fillRect(px + pt.w - 4, py, 4, pt.h);
+
+        // Top highlight
+        ctx.fillStyle = 'rgba(255,255,255,0.28)';
+        ctx.fillRect(px + 2, py + 2, pt.w - 6, 3);
+
+        // Crisp dark outline
+        ctx.strokeStyle = '#090612';
+        ctx.lineWidth = 2;
+        ctx.strokeRect(px, py, pt.w, pt.h);
+      });
+
+      // Cute Pixel Eye on the head/front part
+      const head = def.parts[def.parts.length - 1];
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(head.x + 2, head.y - 4, 6, 6);
+      ctx.fillStyle = '#090612';
+      ctx.fillRect(head.x + 4, head.y - 2, 3, 3);
+
+      ctx.restore();
+    }
+
+    function renderLoop() {
+      requestAnimationFrame(renderLoop);
+
+      if (!window.__GAME_PAUSED) {
+        if (state.phase === 'SETTLING' || state.phase === 'WAIT_GAP') {
+          Engine.update(engine, 1000 / 80);
+          if (state.phase === 'SETTLING') state.settleTicks++;
+
+          // Check if any stacked animal fell below the slim wooden beam
+          for (const item of stackedBodies) {
+            if (item.body.position.y > FALL_Y || Math.abs(item.body.position.x) > 420) {
+              if (!state.onlineMode || net.isHost) {
+                if (state.onlineMode) sendWS({ type: 'ANIMAL_OUT', loserIdx: state.turn });
+                else triggerOut(state.turn);
+              }
+              break;
+            }
+          }
+
+          // Check if all bodies are calm & settled
+          if (state.phase === 'SETTLING' && state.settleTicks > 65) {
+            let maxSpeed = 0;
+            for (const item of stackedBodies) {
+              const spd = item.body.speed + Math.abs(item.body.angularSpeed) * 18;
+              if (spd > maxSpeed) maxSpeed = spd;
+            }
+            if (maxSpeed < 0.22 || state.settleTicks > 210) {
+              if (!state.onlineMode || net.isHost) finishTurnSuccess();
+            }
+          }
+        } else if (state.phase === 'GAME_OVER') {
+          Engine.update(engine, 1000 / 80);
+        }
+      }
+
+      // Smooth Camera Pan
+      state.camY += (state.targetCamY - state.camY) * 0.05;
+
+      ctx.save();
+      ctx.scale(DPR, DPR);
+
+      // Sky / Studio Pixel Gradient Background
+      const grad = ctx.createLinearGradient(0, 0, 0, H);
+      grad.addColorStop(0, '#0b0a18');
+      grad.addColorStop(1, '#1b1438');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 0, W, H);
+
+      // Subtle background grid
+      ctx.strokeStyle = 'rgba(255,255,255,0.035)';
+      ctx.lineWidth = 1;
+      const gridOff = ((-state.camY) % 40);
+      for (let gx = (W / 2) % 40; gx < W; gx += 40) {
+        ctx.beginPath(); ctx.moveTo(gx, 0); ctx.lineTo(gx, H); ctx.stroke();
+      }
+      for (let gy = gridOff; gy < H; gy += 40) {
+        ctx.beginPath(); ctx.moveTo(0, gy); ctx.lineTo(W, gy); ctx.stroke();
+      }
+
+      // Camera Transform (world (0, camY) -> screen center)
+      const scale = Math.min(1.15, Math.max(0.75, W / 420));
+      ctx.translate(W / 2, H * 0.56);
+      ctx.scale(scale, scale);
+      ctx.translate(0, -state.camY);
+
+      // Pedestal under the slim wood
+      ctx.fillStyle = '#33294d';
+      ctx.fillRect(-26, BEAM_H / 2, 52, 260);
+      ctx.strokeStyle = '#090612';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(-26, BEAM_H / 2, 52, 260);
+
+      // Slim Wooden Beam lying flat
+      ctx.fillStyle = '#b4692c';
+      ctx.fillRect(-BEAM_W / 2, -BEAM_H / 2, BEAM_W, BEAM_H);
+      ctx.fillStyle = '#d98a45';
+      ctx.fillRect(-BEAM_W / 2 + 2, -BEAM_H / 2 + 2, BEAM_W - 4, 5);
+      ctx.fillStyle = '#7c4316';
+      ctx.fillRect(-BEAM_W / 2 + 2, BEAM_H / 2 - 5, BEAM_W - 4, 4);
+      ctx.strokeStyle = '#090612';
+      ctx.lineWidth = 3;
+      ctx.strokeRect(-BEAM_W / 2, -BEAM_H / 2, BEAM_W, BEAM_H);
+
+      // Stacked Animal Statues
+      for (const item of stackedBodies) {
+        drawAnimalStatue(ANIMALS[item.animalIdx], item.body.position.x, item.body.position.y, item.body.angle, 1);
+      }
+
+      // Currently Held Animal Statue + Drop Guide Line
+      if (state.phase === 'HOLDING') {
+        ctx.save();
+        ctx.setLineDash([6, 6]);
+        ctx.strokeStyle = 'rgba(165, 243, 252, 0.35)';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.moveTo(state.holdX, state.holdY);
+        ctx.lineTo(state.holdX, 0);
+        ctx.stroke();
+        ctx.restore();
+
+        drawAnimalStatue(
+          ANIMALS[state.currentAnimalIdx],
+          state.holdX,
+          state.holdY,
+          (state.holdAngle * Math.PI) / 180,
+          0.95
+        );
+      }
+
+      ctx.restore();
+    }
+
+    // Controls: Drag horizontally on canvas + Buttons
+    function clampHoldX(x) { return Math.max(-175, Math.min(175, x)); }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      if (!isMyTurn()) return;
+      drag.active = true;
+      drag.startX = e.clientX;
+      drag.baseHoldX = state.holdX;
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!drag.active || !isMyTurn()) return;
+      const scale = Math.min(1.15, Math.max(0.75, W / 420));
+      state.holdX = clampHoldX(drag.baseHoldX + (e.clientX - drag.startX) / scale);
+    });
+    window.addEventListener('pointerup', () => { drag.active = false; });
+
+    document.getElementById('btnLeft').addEventListener('click', () => {
+      if (!isMyTurn()) return;
+      state.holdX = clampHoldX(state.holdX - 18);
+    });
+    document.getElementById('btnRight').addEventListener('click', () => {
+      if (!isMyTurn()) return;
+      state.holdX = clampHoldX(state.holdX + 18);
+    });
+    document.getElementById('btnRotL').addEventListener('click', () => {
+      if (!isMyTurn()) return;
+      state.holdAngle -= 15; sfx.rotate(); updateHUD();
+    });
+    document.getElementById('btnRotR').addEventListener('click', () => {
+      if (!isMyTurn()) return;
+      state.holdAngle += 15; sfx.rotate(); updateHUD();
+    });
+    document.getElementById('btnDrop').addEventListener('click', () => {
+      if (!isMyTurn()) return;
+      if (state.onlineMode) {
+        sendWS({ type: 'ANIMAL_DROP', x: state.holdX, angle: state.holdAngle, animalIdx: state.currentAnimalIdx });
+      } else {
+        dropAnimal(state.holdX, state.holdAngle, state.currentAnimalIdx);
+      }
+    });
+
+    // Gate, Countdown & Pause
+    const gateOverlay = document.getElementById('gateOverlay'), gateStartBox = document.getElementById('gateStartBox'), gateCountdownBox = document.getElementById('gateCountdownBox'), countdownNum = document.getElementById('countdownNum');
+    let chosenMode = 'bot';
+
+    function runCountdown(cb) {
+      gateOverlay.classList.add('open'); gateStartBox.style.display = 'none'; gateCountdownBox.style.display = 'block';
+      const steps = ['3', '2', '1', 'GO!']; let i = 0;
+      const nextStep = () => {
+        countdownNum.textContent = steps[i]; countdownNum.style.animation = 'none'; void countdownNum.offsetWidth; countdownNum.style.animation = 'cdPop 0.45s steps(4)';
+        sfx.countdown(steps[i] === 'GO!');
+        i++;
+        if (i < steps.length) setTimeout(nextStep, 600);
+        else setTimeout(() => { gateOverlay.classList.remove('open'); cb(); }, 400);
+      };
+      nextStep();
+    }
+
+    document.querySelectorAll('#gateModePills .mode-pill').forEach(b => b.addEventListener('click', () => {
+      chosenMode = b.dataset.gm;
+      document.querySelectorAll('#gateModePills .mode-pill').forEach(x => x.classList.toggle('selected', x === b));
+    }));
+    document.getElementById('btnGatePlay').addEventListener('click', () => {
+      sfx.init(); runCountdown(() => startMatch(chosenMode, null));
+    });
+
+    // Online WS Client
+    function getDefaultServerURL() {
+      if (window.location.protocol === 'http:' || window.location.protocol === 'https:') {
+        const h = window.location.host;
+        if (h && !h.includes('googleusercontent') && !h.includes('about:')) return (window.location.protocol === 'https:' ? 'wss://' : 'ws://') + h;
+      }
+      return '';
+    }
+    function sendWS(obj) { if (net.ws && net.ws.readyState === WebSocket.OPEN) net.ws.send(JSON.stringify(obj)); }
+
+    function connectAndSend(payload) {
+      const url = document.getElementById('inpServer').value.trim(), st = document.getElementById('onlineStatus');
+      if (!url) { st.textContent = 'Paste your Server wss:// URL!'; return; }
+      if (net.ws) try { net.ws.close(); } catch (_) {}
+      st.textContent = 'Connecting...';
+      try {
+        const ws = new WebSocket(url); net.ws = ws;
+        ws.onopen = () => { st.textContent = 'Connected! Joining room...'; sendWS(payload); };
+        ws.onerror = () => { st.textContent = 'Connection failed. Check URL!'; };
+        ws.onmessage = (ev) => {
+          let msg; try { msg = JSON.parse(ev.data); } catch (_) { return; }
+          if (msg.type === 'PAUSE') { setPausedState(true, msg.nick || 'PLAYER', true); return; }
+          if (msg.type === 'RESUME') { setPausedState(false, null, true); return; }
+          if (msg.type === 'ERROR') { st.textContent = 'Error: ' + msg.message; return; }
+          if (msg.type === 'ROOM_UPDATE') {
+            net.roomCode = msg.code;
+            if (typeof msg.yourSeat === 'number') net.mySeat = msg.yourSeat;
+            net.isHost = (net.mySeat === msg.hostSeat);
+            st.textContent = `Room ${msg.code} (${msg.seats.length}/4 players)`;
+            document.getElementById('onlineLobbyList').innerHTML = msg.seats.map(s => `
+              <div class="setup-row"><span>🐘 ${s.nick}</span><span>${s.isBot ? 'BOT' : (s.seat === msg.hostSeat ? 'HOST' : 'READY')}</span></div>
+            `).join('');
+            document.getElementById('btnAddBot').style.display = (net.isHost && msg.seats.length < 4) ? 'inline-flex' : 'none';
+            document.getElementById('btnStartOnline').style.display = (net.isHost && msg.seats.length >= 2) ? 'inline-flex' : 'none';
+          }
+          if (msg.type === 'START_GAME') {
+            document.getElementById('onlineModal').classList.remove('open');
+            runCountdown(() => startMatch('online', msg.seats));
+          }
+          if (msg.type === 'ANIMAL_DROP') dropAnimal(msg.x, msg.angle, msg.animalIdx);
+          if (msg.type === 'ANIMAL_NEXT') spawnNextAnimal(msg.nextTurn, msg.nextAnimal);
+          if (msg.type === 'ANIMAL_OUT') triggerOut(msg.loserIdx);
+        };
+      } catch (_) { st.textContent = 'Invalid WebSocket URL.'; }
+    }
+
+    const onlineModal = document.getElementById('onlineModal');
+    document.getElementById('btnOnline').addEventListener('click', () => {
+      gateOverlay.classList.remove('open');
+      const def = getDefaultServerURL(), inp = document.getElementById('inpServer');
+      if (def && !inp.value) inp.value = def;
+      onlineModal.classList.add('open');
+    });
+    document.getElementById('btnCloseOnline').addEventListener('click', () => onlineModal.classList.remove('open'));
+    document.getElementById('btnCreateRoom').addEventListener('click', () => connectAndSend({ type: 'CREATE', game: 'animalstack', nick: document.getElementById('inpNick').value.trim() || 'STACKER' }));
+    document.getElementById('btnJoinRoom').addEventListener('click', () => {
+      const code = document.getElementById('inpRoom').value.trim().toUpperCase();
+      if (code.length < 4) { document.getElementById('onlineStatus').textContent = 'Enter 4-letter Room Code!'; return; }
+      connectAndSend({ type: 'JOIN', game: 'animalstack', nick: document.getElementById('inpNick').value.trim() || 'STACKER', code });
+    });
+    document.getElementById('btnAddBot').addEventListener('click', () => sendWS({ type: 'ADD_BOT' }));
+    document.getElementById('btnStartOnline').addEventListener('click', () => sendWS({ type: 'START_GAME' }));
+    document.getElementById('btnNewGame').addEventListener('click', () => {
+      gateStartBox.style.display = 'block'; gateCountdownBox.style.display = 'none'; gateOverlay.classList.add('open');
+    });
+    document.getElementById('btnPlayAgain').addEventListener('click', () => {
+      if (state.onlineMode && net.isHost) sendWS({ type: 'START_GAME' });
+      else runCountdown(() => startMatch(chosenMode, null));
+    });
+    document.getElementById('btnSound').addEventListener('click', (e) => { sfx.enabled = !sfx.enabled; e.currentTarget.textContent = sfx.enabled ? '🔊 SFX' : '🔇 MUTE'; });
+
+    // Shared Pause + Main Menu + Online Pause Sync
+    window.__GAME_PAUSED = false;
+    const pauseFab = document.getElementById('pauseFab'), topMenu = document.querySelector('.hud-top');
+    const btnResumeMenu = document.getElementById('btnResumeMenu'), btnMainMenu = document.getElementById('btnMainMenu');
+    const remotePauseBanner = document.getElementById('remotePauseBanner'), remotePauseText = document.getElementById('remotePauseText'), btnRemoteResume = document.getElementById('btnRemoteResume');
+
+    function setPausedState(paused, byName = null, fromNet = false) {
+      window.__GAME_PAUSED = paused;
+      if (paused) {
+        if (fromNet && byName) { remotePauseText.textContent = `PAUSED BY ${byName}`; remotePauseBanner.classList.add('open'); topMenu.classList.remove('menu-open'); }
+        else topMenu.classList.add('menu-open');
+      } else { topMenu.classList.remove('menu-open'); remotePauseBanner.classList.remove('open'); }
+    }
+
+    pauseFab.addEventListener('click', () => {
+      const next = !window.__GAME_PAUSED; setPausedState(next, null, false);
+      if (state.onlineMode) sendWS({ type: next ? 'PAUSE' : 'RESUME' });
+    });
+    btnResumeMenu.addEventListener('click', () => { setPausedState(false, null, false); if (state.onlineMode) sendWS({ type: 'RESUME' }); });
+    btnRemoteResume.addEventListener('click', () => { setPausedState(false, null, false); if (state.onlineMode) sendWS({ type: 'RESUME' }); });
+    btnMainMenu.addEventListener('click', () => { window.location.href = '/'; });
+    topMenu.querySelectorAll('.px-btn').forEach(b => {
+      if (b.id !== 'btnResumeMenu' && b.id !== 'btnSound' && b.id !== 'btnMainMenu') b.addEventListener('click', () => setPausedState(false, null, false));
+    });
+
+    window.addEventListener('load', () => {
+      initWorld();
+      renderLoop();
+    });
+  })();
+  </script>
+</body>
+</html>

@@ -85,8 +85,8 @@ function handleClientMessage(client, raw) {
   if (msg.type === 'CREATE') {
     leaveCurrentRoom(client);
     const code = makeRoomCode();
-    const game = ['ludo', 'snake', 'bomb', 'bingo', 'tennis', 'carrom', 'memory', 'jenga', 'connect'].includes(msg.game) ? msg.game : 'ludo';
-    const maxPlayers = (game === 'bomb' || game === 'memory' || game === 'jenga' || game === 'connect') ? 2 : 4;
+    const game = ['ludo', 'snake', 'bomb', 'bingo', 'tennis', 'carrom', 'memory', 'jenga', 'connect', 'snowball', 'cuppong', 'animalstack', 'pullrope'].includes(msg.game) ? msg.game : 'ludo';
+    const maxPlayers = (game === 'bomb' || game === 'memory' || game === 'jenga' || game === 'connect' || game === 'snowball' || game === 'pullrope') ? 2 : 4;
     const room = { code, game, maxPlayers, hostSeat: 0, started: false, teamMode: 'solo', clients: new Map(), bombPlates: {} };
     client.seat = 0; client.nick = String(msg.nick || 'PLAYER').slice(0, 12);
     client.isBot = false; client.room = room;
@@ -197,6 +197,38 @@ function handleClientMessage(client, raw) {
     return;
   }
 
+  // Pixel Pull the Rope
+  if (msg.type === 'ROPE_PULL' && room.game === 'pullrope') {
+    broadcastRoom(room, { type: 'ROPE_PULL', seat: client.seat });
+    return;
+  }
+
+  // Pixel Animal Stack
+  if (msg.type === 'ANIMAL_DROP' && room.game === 'animalstack') {
+    broadcastRoom(room, { type: 'ANIMAL_DROP', seat: client.seat, x: Number(msg.x)||0, angle: Number(msg.angle)||0, animalIdx: parseInt(msg.animalIdx, 10)||0 });
+    return;
+  }
+  if (msg.type === 'ANIMAL_NEXT' && room.game === 'animalstack' && client.seat === room.hostSeat) {
+    broadcastRoom(room, { type: 'ANIMAL_NEXT', nextTurn: parseInt(msg.nextTurn, 10)||0, nextAnimal: parseInt(msg.nextAnimal, 10)||0 });
+    return;
+  }
+  if (msg.type === 'ANIMAL_OUT' && room.game === 'animalstack' && client.seat === room.hostSeat) {
+    broadcastRoom(room, { type: 'ANIMAL_OUT', loserIdx: parseInt(msg.loserIdx, 10)||0 });
+    return;
+  }
+
+  // Pixel Cup Pong 3D
+  if (msg.type === 'CUP_THROW' && room.game === 'cuppong') {
+    broadcastRoom(room, { type: 'CUP_THROW', seat: client.seat, vx: Number(msg.vx)||0, vy: Number(msg.vy)||0, vz: Number(msg.vz)||0 });
+    return;
+  }
+
+  // Snowball Clash 2D
+  if (msg.type === 'SNOW_THROW' && room.game === 'snowball') {
+    broadcastRoom(room, { type: 'SNOW_THROW', seat: client.seat, vx: Number(msg.vx)||0, vy: Number(msg.vy)||0 });
+    return;
+  }
+
   // Cute Tile Connect
   if (msg.type === 'CONNECT_PAIR' && room.game === 'connect') {
     broadcastRoom(room, { type: 'CONNECT_PAIR', seat: client.seat, r1: msg.r1, c1: msg.c1, r2: msg.r2, c2: msg.c2, path: msg.path });
@@ -257,7 +289,15 @@ const ROUTES = {
   '/jenga': 'jenga.html',
   '/jenga.html': 'jenga.html',
   '/connect': 'connect.html',
-  '/connect.html': 'connect.html'
+  '/connect.html': 'connect.html',
+  '/snowball': 'snowball.html',
+  '/snowball.html': 'snowball.html',
+  '/cuppong': 'cuppong.html',
+  '/cuppong.html': 'cuppong.html',
+  '/animalstack': 'animalstack.html',
+  '/animalstack.html': 'animalstack.html',
+  '/pullrope': 'pullrope.html',
+  '/pullrope.html': 'pullrope.html'
 };
 
 const server = http.createServer((req, res) => {

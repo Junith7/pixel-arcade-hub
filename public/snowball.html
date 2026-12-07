@@ -1,0 +1,794 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>SNOWBALL CLASH 2D — Degree Aim &amp; Headshot</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-sky: #091124;
+      --glass-bg: rgba(14, 22, 46, 0.78);
+      --gold: #ffd036;
+      --cyan: #38bdf8;
+      --text-main: #f8fafc;
+      --text-dim: #94a3b8;
+    }
+
+    * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: var(--bg-sky); color: var(--text-main);
+      font-family: 'Silkscreen', 'Courier New', monospace;
+    }
+
+    canvas#snowCanvas {
+      position: fixed; inset: 0; width: 100%; height: 100%;
+      display: block; touch-action: none; cursor: crosshair; z-index: 1;
+    }
+
+    .glass-panel {
+      background: var(--glass-bg);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 2px solid rgba(186, 230, 253, 0.35);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.65);
+    }
+
+    .pause-fab {
+      position: fixed; top: 10px; right: 10px; z-index: 45;
+      width: 38px; height: 38px; padding: 0;
+      font-size: 15px; background: rgba(14,22,46,0.9);
+      border: 2px solid #ffd036; color: #ffea8a;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.65);
+      cursor: pointer; display: grid; place-items: center;
+    }
+
+    .top-bar { display: none !important; }
+    .top-bar.menu-open {
+      display: flex !important; position: fixed !important;
+      top: 50% !important; left: 50% !important; transform: translate(-50%, -50%) !important;
+      width: min(92vw, 380px) !important; flex-direction: column !important;
+      align-items: stretch !important; gap: 14px !important; padding: 20px !important;
+      z-index: 55 !important; background: rgba(14,22,46,0.97) !important;
+      border: 3px solid #ffd036 !important;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.92), 0 0 0 9999px rgba(6,4,14,0.72) !important;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-icon { width: 28px; height: 28px; display: grid; place-items: center; background: #38bdf8; color: #051624; border: 2px solid #fff; font-size: 15px; }
+    .brand-title { font-family: 'Press Start 2P', monospace; font-size: 11px; color: #ffea8a; }
+    .brand-sub { font-size: 10px; color: var(--text-dim); margin-top: 2px; }
+    .top-actions { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+
+    .px-btn {
+      font-family: 'Silkscreen', monospace; font-weight: 700; font-size: 12px;
+      padding: 9px 12px; background: rgba(30,46,88,0.85); color: var(--text-main);
+      border: 2px solid rgba(186,230,253,0.4); box-shadow: 0 3px 0 #050a18;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .px-btn.gold { background: linear-gradient(180deg, #ffd75e, #d48e15); color: #211000; border-color: #fff6be; }
+    .px-btn.cyan { background: linear-gradient(180deg, #38bdf8, #156eb8); color: #fff; border-color: #bae6fd; }
+
+    /* Top HP & Aim HUD */
+    .hp-hud {
+      position: fixed; top: 10px; left: 10px; right: 56px; z-index: 10;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 7px 12px; pointer-events: none; max-width: 680px;
+    }
+    .hp-box { display: flex; flex-direction: column; gap: 4px; min-width: 110px; flex: 1; }
+    .hp-label { font-size: 10px; display: flex; justify-content: space-between; }
+    .hp-track { height: 10px; background: #0f172a; border: 1px solid #94a3b8; }
+    .hp-fill { height: 100%; transition: width 0.25s; }
+
+    .aim-pill {
+      position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%); z-index: 10;
+      padding: 8px 16px; font-family: 'Press Start 2P', monospace; font-size: 11px;
+      color: #ffea8a; pointer-events: none; white-space: nowrap;
+    }
+
+    /* Gate, Countdown & Pause */
+    .gate-overlay {
+      position: fixed; inset: 0; z-index: 60; background: rgba(6,10,24,0.85); backdrop-filter: blur(10px);
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .gate-overlay.open { display: flex; }
+    .gate-card {
+      width: 100%; max-width: 390px; text-align: center; background: rgba(14,22,46,0.96);
+      border: 3px solid var(--gold); padding: 24px 20px; box-shadow: 0 18px 48px rgba(0,0,0,0.85);
+    }
+    .countdown-num { font-family: 'Press Start 2P', monospace; font-size: 64px; color: #ffea8a; text-shadow: 4px 4px 0 #4d2c00; animation: cdPop 0.5s steps(4); }
+    @keyframes cdPop { 0% { transform: scale(1.6); opacity: 0.4; } 100% { transform: scale(1); opacity: 1; } }
+
+    .remote-pause-banner {
+      position: fixed; inset: 0; z-index: 54; background: rgba(6,10,24,0.72); backdrop-filter: blur(6px);
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .remote-pause-banner.open { display: flex; }
+    .remote-pause-card { text-align: center; background: rgba(14,22,46,0.96); border: 3px solid #ffd036; padding: 22px 24px; max-width: 340px; width: 100%; }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(6,10,24,0.8); backdrop-filter: blur(6px);
+      display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box { width: 100%; max-width: 440px; background: rgba(14,22,46,0.96); border: 3px solid var(--gold); padding: 18px; }
+    .modal-title { font-family: 'Press Start 2P', monospace; font-size: 13px; color: #ffea8a; margin: 0 0 12px 0; }
+    .mode-pills { display: flex; gap: 6px; justify-content: center; margin-bottom: 14px; }
+    .mode-pill { font-family: 'Silkscreen', monospace; font-size: 11px; font-weight: 700; padding: 6px 10px; background: #0f172a; color: var(--text-dim); border: 2px solid rgba(255,255,255,0.2); cursor: pointer; }
+    .mode-pill.selected { background: #ffea8a; color: #211000; border-color: #fff; }
+    .px-field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 9px; }
+    .px-field label { font-size: 11px; color: var(--text-dim); }
+    .px-input { width: 100%; padding: 7px 9px; background: rgba(8,12,28,0.9); border: 2px solid rgba(186,230,253,0.3); color: #fff; font-family: 'Silkscreen', monospace; font-size: 12px; outline: none; }
+    .online-status { padding: 8px; background: rgba(8,12,28,0.8); border: 2px solid rgba(255,255,255,0.15); font-size: 11px; color: #a5f3fc; margin-top: 8px; min-height: 32px; }
+    .setup-row { display: flex; align-items: center; justify-content: space-between; padding: 7px 9px; background: rgba(30,46,88,0.7); border: 2px solid rgba(255,255,255,0.14); font-size: 12px; margin-top: 6px; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+  <canvas id="snowCanvas"></canvas>
+
+  <header class="top-bar glass-panel">
+    <div class="brand">
+      <div class="brand-icon">❄️</div>
+      <div>
+        <div class="brand-title">SNOWBALL CLASH 2D</div>
+        <div class="brand-sub" id="modeBadge">VS BOT • DEGREE AIM</div>
+      </div>
+    </div>
+    <div class="top-actions">
+      <button class="px-btn gold" id="btnResumeMenu">▶ RESUME</button>
+      <button class="px-btn" id="btnMainMenu">🏠 MAIN MENU</button>
+      <button class="px-btn cyan" id="btnOnline">🌐 ONLINE</button>
+      <button class="px-btn" id="btnSound">🔊 SFX</button>
+      <button class="px-btn gold" id="btnNewGame">✦ NEW / MODE</button>
+    </div>
+  </header>
+
+  <div class="hp-hud glass-panel">
+    <div class="hp-box">
+      <div class="hp-label"><span id="name0">YOU</span><span id="hpText0">100%</span></div>
+      <div class="hp-track"><div class="hp-fill" id="hpFill0" style="width:100%; background:#ff3b56;"></div></div>
+    </div>
+    <div style="font-family:'Press Start 2P',monospace; font-size:10px; color:#ffea8a;">VS</div>
+    <div class="hp-box">
+      <div class="hp-label"><span id="name1">SNOW BOT</span><span id="hpText1">100%</span></div>
+      <div class="hp-track"><div class="hp-fill" id="hpFill1" style="width:100%; background:#38bdf8;"></div></div>
+    </div>
+  </div>
+
+  <div class="aim-pill glass-panel" id="aimPill">DRAG BACK TO AIM (DEGREE &amp; POWER)</div>
+
+  <!-- Play Gate & 3-2-1 Countdown -->
+  <div class="gate-overlay open" id="gateOverlay">
+    <div class="gate-card" id="gateStartBox">
+      <div style="font-size:36px; margin-bottom:10px;">☃️❄️</div>
+      <h2 class="modal-title" style="margin-bottom:8px;">SNOWBALL CLASH 2D</h2>
+      <div style="font-size:12px; color:#94a3b8; margin-bottom:14px;">Body Hit -10% • Headshot -20%</div>
+      <div class="mode-pills" id="gateModePills">
+        <button class="mode-pill selected" data-gm="bot">VS BOT</button>
+        <button class="mode-pill" data-gm="local">2P LOCAL</button>
+      </div>
+      <button class="px-btn gold" id="btnGatePlay" style="width:100%; justify-content:center; padding:13px; font-family:'Press Start 2P',monospace; font-size:13px;">▶ PLAY</button>
+    </div>
+    <div class="gate-card" id="gateCountdownBox" style="display:none; background:transparent; border:none; box-shadow:none;">
+      <div class="countdown-num" id="countdownNum">3</div>
+    </div>
+  </div>
+
+  <div class="remote-pause-banner" id="remotePauseBanner">
+    <div class="remote-pause-card">
+      <div style="font-size:32px; margin-bottom:8px;">⏸</div>
+      <div class="modal-title" id="remotePauseText" style="margin-bottom:14px;">PAUSED BY PLAYER</div>
+      <button class="px-btn gold" id="btnRemoteResume" style="width:100%; justify-content:center;">▶ RESUME</button>
+    </div>
+  </div>
+
+  <!-- Online Lobby Modal -->
+  <div class="modal-backdrop" id="onlineModal">
+    <div class="modal-box">
+      <h2 class="modal-title">🌐 ONLINE SNOWBALL (2P)</h2>
+      <div class="px-field">
+        <label for="inpNick">YOUR NICKNAME</label>
+        <input class="px-input" id="inpNick" maxlength="12" value="FROST" />
+      </div>
+      <div class="px-field">
+        <label for="inpServer">SERVER URL (AUTO-FILLED ON WEBSITE)</label>
+        <input class="px-input" id="inpServer" placeholder="wss://your-server.onrender.com" />
+      </div>
+      <div style="display:flex; gap:8px; align-items:flex-end;">
+        <div class="px-field" style="flex:1; margin-bottom:0;">
+          <label for="inpRoom">ROOM CODE</label>
+          <input class="px-input" id="inpRoom" maxlength="4" placeholder="ABCD" style="text-transform:uppercase;" />
+        </div>
+        <button class="px-btn cyan" id="btnJoinRoom">JOIN</button>
+        <button class="px-btn gold" id="btnCreateRoom">CREATE</button>
+      </div>
+      <div class="online-status" id="onlineStatus">Create or Join a 2P room!</div>
+      <div id="onlineLobbyList"></div>
+      <div class="modal-actions">
+        <button class="px-btn" id="btnCloseOnline">CLOSE</button>
+        <button class="px-btn gold" id="btnStartOnline" style="display:none;">START MATCH ▶</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Winner Modal -->
+  <div class="modal-backdrop" id="winnerModal">
+    <div class="modal-box" style="text-align:center;">
+      <div style="font-size:40px; margin-bottom:8px;">🏆</div>
+      <h2 class="modal-title" id="winnerTitle">YOU WIN!</h2>
+      <div style="font-size:12px; color:#94a3b8; margin-bottom:14px;" id="winnerSub">Knocked out opponent!</div>
+      <div class="modal-actions" style="justify-content:center;">
+        <button class="px-btn gold" id="btnPlayAgain">PLAY AGAIN ▶</button>
+      </div>
+    </div>
+  </div>
+
+  <button class="pause-fab" id="pauseFab" title="Menu / Pause">⏸</button>
+
+  <script>
+  (() => {
+    'use strict';
+
+    const WORLD_W = 1600;
+    const WORLD_H = 540;
+    const GRAVITY = 0.15;
+
+    class SnowAudio {
+      constructor() { this.ctx = null; this.enabled = true; }
+      init() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) this.ctx = new AC();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+      }
+      tone(freq, dur, type = 'square', vol = 0.11, slide = null, delay = 0) {
+        if (!this.enabled) return;
+        this.init(); if (!this.ctx) return;
+        const t = this.ctx.currentTime + delay, osc = this.ctx.createOscillator(), g = this.ctx.createGain();
+        osc.type = type; osc.frequency.setValueAtTime(freq, t);
+        if (slide) osc.frequency.exponentialRampToValueAtTime(slide, t + dur);
+        g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        osc.connect(g); g.connect(this.ctx.destination);
+        osc.start(t); osc.stop(t + dur + 0.01);
+      }
+      throwSfx() { this.tone(240, 0.12, 'triangle', 0.13, 520); }
+      bodyHit() { this.tone(160, 0.14, 'sawtooth', 0.16, 65); }
+      headshot() { this.tone(620, 0.09, 'square', 0.16, 980, 0); this.tone(180, 0.18, 'sawtooth', 0.18, 45, 0.05); }
+      snowSplash() { this.tone(120, 0.08, 'triangle', 0.09, 60); }
+      countdown(go) { this.tone(go ? 880 : 440, go ? 0.2 : 0.1, 'square', 0.13); }
+      win() { [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.15, 'square', 0.14, null, i * 0.09)); }
+    }
+    const sfx = new SnowAudio();
+
+    const canvas = document.getElementById('snowCanvas');
+    const ctx = canvas.getContext('2d');
+    const aimPill = document.getElementById('aimPill');
+
+    // Random Mixed Terrain Generator per match!
+    let terrainMode = 0; // 0=Valley, 1=LeftHigh-RightLow, 2=RightHigh-LeftLow, 3=CenterMountain, 4=SteppedPlain
+    const groundY = (x) => {
+      const nx = Math.max(0, Math.min(1, x / WORLD_W));
+      if (terrainMode === 0) {
+        // Deep valley in middle (pallam), players higher on sides
+        return 320 + Math.sin(nx * Math.PI) * 165;
+      } else if (terrainMode === 1) {
+        // Left high, right low + dip
+        return 270 + nx * 185 + Math.sin(nx * Math.PI * 3) * 24;
+      } else if (terrainMode === 2) {
+        // Right high, left low + dip
+        return 455 - nx * 185 + Math.sin(nx * Math.PI * 3) * 24;
+      } else if (terrainMode === 3) {
+        // Tall mountain peak in center + flat valleys on sides
+        const peak = Math.exp(-Math.pow((nx - 0.5) * 4.2, 2)) * 195;
+        return 440 - peak;
+      } else {
+        // Mixed stepped plateaus & plain
+        const step = Math.floor(nx * 5) % 2 === 0 ? -45 : 25;
+        return 400 + step + Math.sin(nx * Math.PI * 4) * 14;
+      }
+    };
+
+    let state = {
+      mode: 'bot',
+      onlineMode: false,
+      mySeat: 0,
+      turn: 0,
+      phase: 'OVERVIEW', // OVERVIEW | AIM | FLYING | HIT_HOLD | GAME_OVER
+      players: [],
+      ball: null,
+      aim: { dragging: false, startX: 0, startY: 0, curX: 0, curY: 0, angleDeg: 45, powerPct: 60 },
+      particles: [],
+      floatingTexts: [],
+      snowflakes: Array.from({ length: 80 }, () => ({ x: Math.random() * WORLD_W, y: Math.random() * WORLD_H, s: 1 + Math.random() * 2, sp: 0.5 + Math.random() * 1.2 }))
+    };
+
+    let cam = { x: WORLD_W / 2, y: WORLD_H / 2, zoom: 0.5, targetX: WORLD_W / 2, targetY: WORLD_H / 2, targetZoom: 0.5 };
+    let net = { ws: null, roomCode: null, isHost: false, mySeat: 0 };
+    let screenShake = 0, tickCount = 0;
+
+    function resize() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+    window.addEventListener('resize', resize);
+    resize();
+
+    function startMatch(mode, onlineSeats = null, forcedSpawns = null) {
+      state.mode = mode;
+      state.onlineMode = (mode === 'online');
+      state.turn = 0;
+      state.ball = null;
+      state.particles = [];
+      state.floatingTexts = [];
+
+      terrainMode = forcedSpawns ? (forcedSpawns[2] ?? 0) : Math.floor(Math.random() * 5);
+      const x0 = forcedSpawns ? forcedSpawns[0] : (150 + Math.random() * 240);
+      const x1 = forcedSpawns ? forcedSpawns[1] : (1180 + Math.random() * 250);
+
+      if (onlineSeats) {
+        state.mySeat = net.mySeat;
+        state.players = [
+          { seat: 0, name: onlineSeats[0]?.nick || 'P1', isBot: false, x: x0, y: groundY(x0), hp: 100, color: '#ff3b56', facing: 1 },
+          { seat: 1, name: onlineSeats[1]?.nick || 'P2', isBot: false, x: x1, y: groundY(x1), hp: 100, color: '#38bdf8', facing: -1 }
+        ];
+      } else {
+        state.mySeat = 0;
+        state.players = [
+          { seat: 0, name: mode === 'bot' ? 'YOU' : 'PLAYER 1', isBot: false, x: x0, y: groundY(x0), hp: 100, color: '#ff3b56', facing: 1 },
+          { seat: 1, name: mode === 'bot' ? 'SNOW BOT' : 'PLAYER 2', isBot: mode === 'bot', x: x1, y: groundY(x1), hp: 100, color: '#38bdf8', facing: -1 }
+        ];
+      }
+
+      document.getElementById('modeBadge').textContent = `${mode.toUpperCase()} • DEGREE AIM`;
+      document.getElementById('winnerModal').classList.remove('open');
+      updateHPUI();
+
+      // Stage 1: Camera shows BOTH players across the 2D snowy world!
+      state.phase = 'OVERVIEW';
+      cam.targetX = WORLD_W / 2;
+      cam.targetY = WORLD_H / 2 + 20;
+      cam.targetZoom = Math.min(canvas.width / (WORLD_W + 80), canvas.height / WORLD_H) * 0.96;
+      aimPill.textContent = 'LOOK AT BOTH PLAYERS!';
+
+      setTimeout(() => {
+        focusThrower(0);
+      }, 1700);
+    }
+
+    function focusThrower(seat) {
+      state.turn = seat;
+      state.phase = 'AIM';
+      const p = state.players[seat];
+      cam.targetX = p.x + p.facing * 90;
+      cam.targetY = p.y - 60;
+      cam.targetZoom = Math.max(0.85, Math.min(1.15, canvas.width / 620));
+      aimPill.textContent = isMyTurn() ? 'DRAG BACK FROM CHARACTER TO AIM!' : `${p.name} AIMING...`;
+      maybeTriggerBot();
+    }
+
+    function isMyTurn() {
+      if (state.phase !== 'AIM' || window.__GAME_PAUSED) return false;
+      const p = state.players[state.turn];
+      if (!p) return false;
+      return state.onlineMode ? p.seat === state.mySeat : !p.isBot;
+    }
+
+    function updateHPUI() {
+      [0, 1].forEach(i => {
+        const p = state.players[i];
+        if (!p) return;
+        document.getElementById(`name${i}`).textContent = p.name;
+        document.getElementById(`hpText${i}`).textContent = `${Math.max(0, p.hp)}%`;
+        document.getElementById(`hpFill${i}`).style.width = `${Math.max(0, p.hp)}%`;
+      });
+    }
+
+    function launchSnowball(vx, vy) {
+      if (state.phase !== 'AIM') return;
+      const p = state.players[state.turn];
+      state.phase = 'FLYING';
+      state.ball = { x: p.x + p.facing * 14, y: p.y - 34, vx, vy, trail: [] };
+      sfx.throwSfx();
+      aimPill.textContent = 'SNOWBALL IN FLIGHT!';
+    }
+
+    function maybeTriggerBot() {
+      const p = state.players[state.turn];
+      if (!p || !p.isBot || state.phase !== 'AIM') return;
+      setTimeout(() => {
+        if (window.__GAME_PAUSED) { maybeTriggerBot(); return; }
+        if (state.phase !== 'AIM' || !state.players[state.turn]?.isBot) return;
+        const target = state.players[0];
+        const dx = target.x - p.x;
+        const dy = (target.y - 35) - (p.y - 34);
+        // Solve parabolic arc for t = ~52..64 frames with slight human variance
+        const t = 86 + (Math.random() - 0.5) * 12;
+        const vx = (dx / t) + (Math.random() - 0.5) * 1.4;
+        const vy = (dy - 0.5 * GRAVITY * t * t) / t;
+        launchSnowball(vx, vy);
+      }, 1200);
+    }
+
+    function spawnSplash(x, y, col, count = 18) {
+      for (let i = 0; i < count; i++) {
+        const a = Math.random() * Math.PI * 2, spd = 1 + Math.random() * 4;
+        state.particles.push({ x, y, vx: Math.cos(a)*spd, vy: Math.sin(a)*spd - 1.5, col: i%2===0?'#ffffff':col, size: 3 + Math.random()*3, life: 22 });
+      }
+    }
+
+    function drawFunnyStandingCharacter(p, isActive) {
+      const bob = Math.sin(tickCount * 0.08 + p.seat * 2) * 1.5;
+      const x = Math.round(p.x), y = Math.round(p.y);
+
+      // Shadow
+      ctx.fillStyle = 'rgba(0,0,0,0.35)';
+      ctx.fillRect(x - 14, y - 2, 28, 5);
+
+      // Legs (standing!)
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(x - 8, y - 16, 5, 16);
+      ctx.fillRect(x + 3, y - 16, 5, 16);
+
+      // Body / Winter Parka (40px tall body)
+      ctx.fillStyle = p.color;
+      ctx.fillRect(x - 12, y - 40 + bob, 24, 24);
+      // Scarf
+      ctx.fillStyle = '#ffd036';
+      ctx.fillRect(x - 13, y - 42 + bob, 26, 5);
+
+      // Head (radius ~12, center at y - 54)
+      ctx.fillStyle = '#fde68a';
+      ctx.fillRect(x - 11, y - 64 + bob, 22, 22);
+      // Winter Beanie Hat
+      ctx.fillStyle = p.color;
+      ctx.fillRect(x - 12, y - 70 + bob, 24, 8);
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(x - 4, y - 75 + bob, 8, 5);
+
+      // Funny Googly Eyes!
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(x - 8 + p.facing * 2, y - 58 + bob, 7, 7);
+      ctx.fillRect(x + 1 + p.facing * 2, y - 58 + bob, 7, 7);
+      ctx.fillStyle = '#0f172a';
+      ctx.fillRect(x - 5 + p.facing * 4, y - 55 + bob, 3, 3);
+      ctx.fillRect(x + 3 + p.facing * 4, y - 55 + bob, 3, 3);
+
+      // Active turn indicator arrow
+      if (isActive && state.phase === 'AIM') {
+        ctx.fillStyle = '#ffd036';
+        ctx.font = 'bold 11px "Press Start 2P", monospace';
+        ctx.textAlign = 'center';
+        ctx.fillText('▼', x, y - 84 + Math.sin(tickCount * 0.15) * 4);
+      }
+    }
+
+    function step() {
+      requestAnimationFrame(step);
+      tickCount++;
+
+      // Physics
+      if (!window.__GAME_PAUSED && state.phase === 'FLYING' && state.ball) {
+        const b = state.ball;
+        b.trail.push({ x: b.x, y: b.y });
+        if (b.trail.length > 14) b.trail.shift();
+        b.x += b.vx;
+        b.y += b.vy;
+        b.vy += GRAVITY;
+
+        // Camera smoothly follows the flying snowball!
+        cam.targetX = b.x;
+        cam.targetY = Math.min(WORLD_H - 120, Math.max(120, b.y));
+        cam.targetZoom = Math.max(0.8, Math.min(1.05, canvas.width / 660));
+
+        // Check Hit on Opponent (Head vs Body!)
+        const opp = state.players[1 - state.turn];
+        let hit = false;
+        // Head hitbox: center (opp.x, opp.y - 54), r ~ 15
+        if (Math.hypot(b.x - opp.x, b.y - (opp.y - 54)) < 18) {
+          hit = true;
+          opp.hp = Math.max(0, opp.hp - 20);
+          sfx.headshot();
+          screenShake = 14;
+          spawnSplash(b.x, b.y, '#ff3b56', 28);
+          state.floatingTexts.push({ x: opp.x, y: opp.y - 80, text: 'HEADSHOT! -20%', col: '#ff3b56', life: 60 });
+        } else if (Math.abs(b.x - opp.x) < 16 && b.y >= opp.y - 42 && b.y <= opp.y) {
+          hit = true;
+          opp.hp = Math.max(0, opp.hp - 10);
+          sfx.bodyHit();
+          screenShake = 8;
+          spawnSplash(b.x, b.y, '#ffd036', 20);
+          state.floatingTexts.push({ x: opp.x, y: opp.y - 75, text: 'BODY HIT! -10%', col: '#ffd036', life: 55 });
+        } else if (b.y >= groundY(b.x) || b.x < -60 || b.x > WORLD_W + 60) {
+          hit = true;
+          sfx.snowSplash();
+          spawnSplash(b.x, groundY(Math.max(0, Math.min(WORLD_W, b.x))), '#bae6fd', 14);
+          state.floatingTexts.push({ x: b.x, y: b.y - 25, text: 'MISS!', col: '#94a3b8', life: 40 });
+        }
+
+        if (hit) {
+          state.ball = null;
+          state.phase = 'HIT_HOLD';
+          updateHPUI();
+          setTimeout(() => {
+            if (opp.hp <= 0) {
+              state.phase = 'GAME_OVER';
+              sfx.win();
+              document.getElementById('winnerTitle').textContent = `${state.players[state.turn].name} WINS!`;
+              document.getElementById('winnerSub').textContent = `${opp.name} knocked out!`;
+              document.getElementById('winnerModal').classList.add('open');
+            } else {
+              focusThrower(1 - state.turn);
+            }
+          }, 1050);
+        }
+      }
+
+      // Smooth Camera Lerp
+      cam.x += (cam.targetX - cam.x) * 0.06;
+      cam.y += (cam.targetY - cam.y) * 0.06;
+      cam.zoom += (cam.targetZoom - cam.zoom) * 0.06;
+
+      // Render World
+      ctx.fillStyle = '#091124';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.save();
+      ctx.translate(canvas.width / 2, canvas.height / 2);
+      if (screenShake > 0) {
+        screenShake--;
+        ctx.translate((Math.random() - 0.5) * 10, (Math.random() - 0.5) * 10);
+      }
+      ctx.scale(cam.zoom, cam.zoom);
+      ctx.translate(-cam.x, -cam.y);
+
+      // Distant mountains
+      ctx.fillStyle = '#13203d';
+      ctx.beginPath();
+      ctx.moveTo(-200, WORLD_H);
+      for (let x = -200; x <= WORLD_W + 200; x += 120) {
+        ctx.lineTo(x, 220 + Math.sin(x * 0.01) * 70);
+      }
+      ctx.lineTo(WORLD_W + 200, WORLD_H);
+      ctx.closePath(); ctx.fill();
+
+      // Pine Trees
+      [110, 320, 560, 790, 1020, 1270, 1490].forEach(tx => {
+        const ty = groundY(tx);
+        ctx.fillStyle = '#0f3d2e';
+        ctx.beginPath(); ctx.moveTo(tx, ty - 65); ctx.lineTo(tx - 20, ty); ctx.lineTo(tx + 20, ty); ctx.closePath(); ctx.fill();
+      });
+
+      // Snowy 2D Ground Platform
+      ctx.fillStyle = '#e2f1ff';
+      ctx.beginPath();
+      ctx.moveTo(-200, WORLD_H + 200);
+      for (let x = -200; x <= WORLD_W + 200; x += 20) ctx.lineTo(x, groundY(x));
+      ctx.lineTo(WORLD_W + 200, WORLD_H + 200);
+      ctx.closePath(); ctx.fill();
+
+      ctx.fillStyle = '#93c5fd';
+      ctx.beginPath();
+      ctx.moveTo(-200, WORLD_H + 200);
+      for (let x = -200; x <= WORLD_W + 200; x += 20) ctx.lineTo(x, groundY(x) + 14);
+      ctx.lineTo(WORLD_W + 200, WORLD_H + 200);
+      ctx.closePath(); ctx.fill();
+
+      // Characters
+      state.players.forEach((p, idx) => drawFunnyStandingCharacter(p, idx === state.turn));
+
+      // Aim Arc & Degree Readout
+      if (state.aim.dragging && isMyTurn()) {
+        const p = state.players[state.turn];
+        const dx = state.aim.startX - state.aim.curX;
+        const dy = state.aim.startY - state.aim.curY;
+        const pull = Math.min(180, Math.hypot(dx, dy));
+        if (pull > 10) {
+          const vx = (dx / pull) * (pull * 0.095);
+          const vy = (dy / pull) * (pull * 0.095);
+          const deg = Math.round(Math.abs(Math.atan2(-vy, Math.abs(vx)) * (180 / Math.PI)));
+          const pct = Math.round((pull / 180) * 100);
+          aimPill.textContent = `ANGLE: ${deg}° • POWER: ${pct}%`;
+
+          // Dotted trajectory preview
+          ctx.fillStyle = '#ffd036';
+          for (let t = 3; t <= 36; t += 3) {
+            const px = (p.x + p.facing * 14) + vx * t;
+            const py = (p.y - 34) + vy * t + 0.5 * GRAVITY * t * t;
+            ctx.beginPath(); ctx.arc(px, py, 3, 0, Math.PI * 2); ctx.fill();
+          }
+        }
+      }
+
+      // Flying Snowball
+      if (state.ball) {
+        const b = state.ball;
+        b.trail.forEach((tr, i) => {
+          ctx.fillStyle = `rgba(255,255,255,${(i + 1) / b.trail.length * 0.5})`;
+          ctx.beginPath(); ctx.arc(tr.x, tr.y, 4, 0, Math.PI * 2); ctx.fill();
+        });
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath(); ctx.arc(b.x, b.y, 7, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = '#38bdf8'; ctx.lineWidth = 2; ctx.stroke();
+      }
+
+      // Snowflakes
+      ctx.fillStyle = 'rgba(255,255,255,0.65)';
+      state.snowflakes.forEach(sf => {
+        if (!window.__GAME_PAUSED) { sf.y += sf.sp; if (sf.y > WORLD_H) sf.y = 0; }
+        ctx.fillRect(sf.x, sf.y, sf.s, sf.s);
+      });
+
+      // Particles
+      for (let i = state.particles.length - 1; i >= 0; i--) {
+        const pt = state.particles[i];
+        pt.x += pt.vx; pt.y += pt.vy; pt.vy += 0.12; pt.life--;
+        ctx.fillStyle = pt.col;
+        ctx.fillRect(pt.x, pt.y, pt.size, pt.size);
+        if (pt.life <= 0) state.particles.splice(i, 1);
+      }
+
+      // Floating Texts
+      for (let i = state.floatingTexts.length - 1; i >= 0; i--) {
+        const ft = state.floatingTexts[i];
+        ft.y -= 0.7; ft.life--;
+        ctx.font = 'bold 14px "Press Start 2P", monospace'; ctx.textAlign = 'center';
+        ctx.fillStyle = '#000'; ctx.fillText(ft.text, ft.x + 2, ft.y + 2);
+        ctx.fillStyle = ft.col; ctx.fillText(ft.text, ft.x, ft.y);
+        if (ft.life <= 0) state.floatingTexts.splice(i, 1);
+      }
+
+      ctx.restore();
+    }
+
+    canvas.addEventListener('pointerdown', (e) => {
+      if (!isMyTurn()) return;
+      state.aim.dragging = true;
+      state.aim.startX = e.clientX; state.aim.startY = e.clientY;
+      state.aim.curX = e.clientX; state.aim.curY = e.clientY;
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!state.aim.dragging) return;
+      state.aim.curX = e.clientX; state.aim.curY = e.clientY;
+    });
+    window.addEventListener('pointerup', () => {
+      if (!state.aim.dragging) return;
+      state.aim.dragging = false;
+      const dx = state.aim.startX - state.aim.curX;
+      const dy = state.aim.startY - state.aim.curY;
+      const pull = Math.min(180, Math.hypot(dx, dy));
+      if (pull < 12) return;
+      const vx = (dx / pull) * (pull * 0.095);
+      const vy = (dy / pull) * (pull * 0.095);
+      if (state.onlineMode) sendWS({ type: 'SNOW_THROW', vx, vy });
+      else launchSnowball(vx, vy);
+    });
+
+    // Gate, Countdown & Pause
+    const gateOverlay = document.getElementById('gateOverlay'), gateStartBox = document.getElementById('gateStartBox'), gateCountdownBox = document.getElementById('gateCountdownBox'), countdownNum = document.getElementById('countdownNum');
+    let chosenMode = 'bot';
+
+    function runCountdown(cb) {
+      gateOverlay.classList.add('open'); gateStartBox.style.display = 'none'; gateCountdownBox.style.display = 'block';
+      const steps = ['3', '2', '1', 'GO!']; let i = 0;
+      const nextStep = () => {
+        countdownNum.textContent = steps[i]; countdownNum.style.animation = 'none'; void countdownNum.offsetWidth; countdownNum.style.animation = 'cdPop 0.45s steps(4)';
+        sfx.countdown(steps[i] === 'GO!');
+        i++;
+        if (i < steps.length) setTimeout(nextStep, 600);
+        else setTimeout(() => { gateOverlay.classList.remove('open'); cb(); }, 400);
+      };
+      nextStep();
+    }
+
+    document.querySelectorAll('#gateModePills .mode-pill').forEach(b => b.addEventListener('click', () => {
+      chosenMode = b.dataset.gm;
+      document.querySelectorAll('#gateModePills .mode-pill').forEach(x => x.classList.toggle('selected', x === b));
+    }));
+    document.getElementById('btnGatePlay').addEventListener('click', () => {
+      sfx.init(); runCountdown(() => startMatch(chosenMode, null));
+    });
+
+    // Online WS Client
+    function getDefaultServerURL() {
+      if (window.location.protocol === 'http:' || window.location.protocol === 'https:') {
+        const h = window.location.host;
+        if (h && !h.includes('googleusercontent') && !h.includes('about:')) return (window.location.protocol === 'https:' ? 'wss://' : 'ws://') + h;
+      }
+      return '';
+    }
+    function sendWS(obj) { if (net.ws && net.ws.readyState === WebSocket.OPEN) net.ws.send(JSON.stringify(obj)); }
+
+    function connectAndSend(payload) {
+      const url = document.getElementById('inpServer').value.trim(), st = document.getElementById('onlineStatus');
+      if (!url) { st.textContent = 'Paste your Server wss:// URL!'; return; }
+      if (net.ws) try { net.ws.close(); } catch (_) {}
+      st.textContent = 'Connecting...';
+      try {
+        const ws = new WebSocket(url); net.ws = ws;
+        ws.onopen = () => { st.textContent = 'Connected! Joining room...'; sendWS(payload); };
+        ws.onerror = () => { st.textContent = 'Connection failed. Check URL!'; };
+        ws.onmessage = (ev) => {
+          let msg; try { msg = JSON.parse(ev.data); } catch (_) { return; }
+          if (msg.type === 'PAUSE') { setPausedState(true, msg.nick || 'PLAYER', true); return; }
+          if (msg.type === 'RESUME') { setPausedState(false, null, true); return; }
+          if (msg.type === 'ERROR') { st.textContent = 'Error: ' + msg.message; return; }
+          if (msg.type === 'ROOM_UPDATE') {
+            net.roomCode = msg.code;
+            if (typeof msg.yourSeat === 'number') net.mySeat = msg.yourSeat;
+            net.isHost = (net.mySeat === msg.hostSeat);
+            st.textContent = `Room ${msg.code} (${msg.seats.length}/2 players)`;
+            document.getElementById('onlineLobbyList').innerHTML = msg.seats.map(s => `
+              <div class="setup-row"><span>☃️ ${s.nick}</span><span>${s.seat === msg.hostSeat ? 'HOST' : 'READY'}</span></div>
+            `).join('');
+            document.getElementById('btnStartOnline').style.display = (net.isHost && msg.seats.length === 2) ? 'inline-flex' : 'none';
+          }
+          if (msg.type === 'START_GAME') {
+            document.getElementById('onlineModal').classList.remove('open');
+            runCountdown(() => startMatch('online', msg.seats, msg.boardData));
+          }
+          if (msg.type === 'SNOW_THROW') launchSnowball(msg.vx, msg.vy);
+        };
+      } catch (_) { st.textContent = 'Invalid WebSocket URL.'; }
+    }
+
+    const onlineModal = document.getElementById('onlineModal');
+    document.getElementById('btnOnline').addEventListener('click', () => {
+      gateOverlay.classList.remove('open');
+      const def = getDefaultServerURL(), inp = document.getElementById('inpServer');
+      if (def && !inp.value) inp.value = def;
+      onlineModal.classList.add('open');
+    });
+    document.getElementById('btnCloseOnline').addEventListener('click', () => onlineModal.classList.remove('open'));
+    document.getElementById('btnCreateRoom').addEventListener('click', () => connectAndSend({ type: 'CREATE', game: 'snowball', nick: document.getElementById('inpNick').value.trim() || 'FROST' }));
+    document.getElementById('btnJoinRoom').addEventListener('click', () => {
+      const code = document.getElementById('inpRoom').value.trim().toUpperCase();
+      if (code.length < 4) { document.getElementById('onlineStatus').textContent = 'Enter 4-letter Room Code!'; return; }
+      connectAndSend({ type: 'JOIN', game: 'snowball', nick: document.getElementById('inpNick').value.trim() || 'FROST', code });
+    });
+    document.getElementById('btnStartOnline').addEventListener('click', () => {
+      sendWS({ type: 'START_GAME', boardData: [150 + Math.random() * 240, 1180 + Math.random() * 250, Math.floor(Math.random() * 5)] });
+    });
+    document.getElementById('btnNewGame').addEventListener('click', () => {
+      gateStartBox.style.display = 'block'; gateCountdownBox.style.display = 'none'; gateOverlay.classList.add('open');
+    });
+    document.getElementById('btnPlayAgain').addEventListener('click', () => {
+      if (state.onlineMode && net.isHost) sendWS({ type: 'START_GAME', boardData: [150 + Math.random() * 240, 1180 + Math.random() * 250, Math.floor(Math.random() * 5)] });
+      else runCountdown(() => startMatch(chosenMode, null));
+    });
+    document.getElementById('btnSound').addEventListener('click', (e) => { sfx.enabled = !sfx.enabled; e.currentTarget.textContent = sfx.enabled ? '🔊 SFX' : '🔇 MUTE'; });
+
+    // Shared Pause + Main Menu + Online Pause Sync
+    window.__GAME_PAUSED = false;
+    const pauseFab = document.getElementById('pauseFab'), topMenu = document.querySelector('.top-bar');
+    const btnResumeMenu = document.getElementById('btnResumeMenu'), btnMainMenu = document.getElementById('btnMainMenu');
+    const remotePauseBanner = document.getElementById('remotePauseBanner'), remotePauseText = document.getElementById('remotePauseText'), btnRemoteResume = document.getElementById('btnRemoteResume');
+
+    function setPausedState(paused, byName = null, fromNet = false) {
+      window.__GAME_PAUSED = paused;
+      if (paused) {
+        if (fromNet && byName) { remotePauseText.textContent = `PAUSED BY ${byName}`; remotePauseBanner.classList.add('open'); topMenu.classList.remove('menu-open'); }
+        else topMenu.classList.add('menu-open');
+      } else { topMenu.classList.remove('menu-open'); remotePauseBanner.classList.remove('open'); }
+    }
+
+    pauseFab.addEventListener('click', () => {
+      const next = !window.__GAME_PAUSED; setPausedState(next, null, false);
+      if (state.onlineMode) sendWS({ type: next ? 'PAUSE' : 'RESUME' });
+    });
+    btnResumeMenu.addEventListener('click', () => { setPausedState(false, null, false); if (state.onlineMode) sendWS({ type: 'RESUME' }); });
+    btnRemoteResume.addEventListener('click', () => { setPausedState(false, null, false); if (state.onlineMode) sendWS({ type: 'RESUME' }); });
+    btnMainMenu.addEventListener('click', () => { window.location.href = '/'; });
+    topMenu.querySelectorAll('.px-btn').forEach(b => {
+      if (b.id !== 'btnResumeMenu' && b.id !== 'btnSound' && b.id !== 'btnMainMenu') b.addEventListener('click', () => setPausedState(false, null, false));
+    });
+
+    window.addEventListener('load', () => { requestAnimationFrame(step); });
+  })();
+  </script>
+</body>
+</html>
