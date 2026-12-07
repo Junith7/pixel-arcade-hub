@@ -59,6 +59,7 @@ function sendRoomUpdate(room) {
       hostSeat: room.hostSeat,
       yourSeat: c.seat,
       youHost: c.seat === room.hostSeat,
+      teamMode: room.teamMode,
       seats
     });
   }
@@ -86,7 +87,7 @@ function handleClientMessage(client, raw) {
     const code = makeRoomCode();
     const game = ['ludo', 'snake', 'bomb', 'bingo'].includes(msg.game) ? msg.game : 'ludo';
     const maxPlayers = game === 'bomb' ? 2 : 4;
-    const room = { code, game, maxPlayers, hostSeat: 0, started: false, clients: new Map(), bombPlates: {} };
+    const room = { code, game, maxPlayers, hostSeat: 0, started: false, teamMode: 'solo', clients: new Map(), bombPlates: {} };
     client.seat = 0; client.nick = String(msg.nick || 'PLAYER').slice(0, 12);
     client.isBot = false; client.room = room;
     room.clients.set(0, client);
@@ -129,12 +130,20 @@ function handleClientMessage(client, raw) {
     return;
   }
 
+  if (msg.type === 'SET_MODE' && room.game === 'ludo') {
+    if (client.seat !== room.hostSeat) return;
+    room.teamMode = msg.teamMode === '2v2' ? '2v2' : 'solo';
+    sendRoomUpdate(room);
+    return;
+  }
+
   if (msg.type === 'START_GAME') {
     if (client.seat !== room.hostSeat) return;
     if (room.clients.size < 2) { sendJSON(client, { type: 'ERROR', message: 'Need at least 2 players!' }); return; }
     room.started = true;
     room.bombPlates = {};
-    broadcastRoom(room, { type: 'START_GAME', seats: getRoomSeats(room) });
+    if (msg.teamMode) room.teamMode = msg.teamMode === '2v2' ? '2v2' : 'solo';
+    broadcastRoom(room, { type: 'START_GAME', seats: getRoomSeats(room), teamMode: room.teamMode });
     return;
   }
 

@@ -134,6 +134,13 @@
     }
     .online-status { padding: 8px; background: rgba(10,7,18,0.8); border: 2px solid rgba(255,255,255,0.15); font-size: 11px; color: #a5f3fc; margin-top: 8px; min-height: 32px; }
     .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  
+    .gate-overlay { position: fixed; inset: 0; z-index: 60; background: rgba(8,5,16,0.84); backdrop-filter: blur(10px); display: none; align-items: center; justify-content: center; padding: 16px; }
+    .gate-overlay.open { display: flex; }
+    .gate-card { width: 100%; max-width: 380px; text-align: center; background: rgba(24,18,44,0.94); border: 3px solid #f0c456; padding: 24px 20px; box-shadow: 0 18px 48px rgba(0,0,0,0.85); }
+    .countdown-num { font-family: 'Press Start 2P', monospace; font-size: 64px; color: #ffea8a; text-shadow: 4px 4px 0 #592e00; animation: cdPop 0.5s steps(4); }
+    @keyframes cdPop { 0% { transform: scale(1.6); opacity: 0.4; } 100% { transform: scale(1); opacity: 1; } }
+
   </style>
 </head>
 <body>
@@ -753,7 +760,7 @@
             document.getElementById('btnAddBot').style.display = (net.isHost && msg.seats.length < 4) ? 'inline-flex' : 'none';
             document.getElementById('btnStartOnline').style.display = (net.isHost && msg.seats.length >= 2) ? 'inline-flex' : 'none';
           }
-          if (msg.type === 'START_GAME') { document.getElementById('onlineModal').classList.remove('open'); startNewMatch(msg.seats); }
+          if (msg.type === 'START_GAME') { document.getElementById('onlineModal').classList.remove('open'); runCountdown(() => startNewMatch(msg.seats)); }
           if (msg.type === 'ROLL') triggerRoll(msg.value);
         };
       } catch (_) { st.textContent = 'Invalid WebSocket URL.'; }
@@ -803,8 +810,46 @@
     });
 
     window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
-    window.addEventListener('load', () => { startNewMatch(null); animate(); });
+    
+    const gateOverlay = document.getElementById('gateOverlay');
+    const gateStartBox = document.getElementById('gateStartBox');
+    const gateCountdownBox = document.getElementById('gateCountdownBox');
+    const countdownNum = document.getElementById('countdownNum');
+    function runCountdown(cb) {
+      gateOverlay.classList.add('open');
+      gateStartBox.style.display = 'none';
+      gateCountdownBox.style.display = 'block';
+      const steps = ['3', '2', '1', 'GO!'];
+      let i = 0;
+      const nextStep = () => {
+        countdownNum.textContent = steps[i];
+        countdownNum.style.animation = 'none';
+        void countdownNum.offsetWidth;
+        countdownNum.style.animation = 'cdPop 0.45s steps(4)';
+        if (typeof sfx !== 'undefined' && sfx.tone) sfx.tone(steps[i]==='GO!'?880:440, steps[i]==='GO!'?0.2:0.1, 'square', 0.12);
+        i++;
+        if (i < steps.length) setTimeout(nextStep, 600);
+        else setTimeout(() => { gateOverlay.classList.remove('open'); cb(); }, 400);
+      };
+      nextStep();
+    }
+    document.getElementById('btnOnline').addEventListener('click', () => { gateOverlay.classList.remove('open'); });
+    
+    document.getElementById('btnGatePlay').addEventListener('click', () => { runCountdown(() => startNewMatch(null)); });
+    window.addEventListener('load', () => { animate(); });
   })();
   </script>
+
+  <div class="gate-overlay open" id="gateOverlay">
+    <div class="gate-card" id="gateStartBox">
+      <div style="font-size:36px; margin-bottom:10px;">🐍</div>
+      <h2 class="modal-title" style="margin-bottom:8px;">SERPENT'S KEEP 3D</h2>
+      <div style="font-size:12px; color:#b5aad1; margin-bottom:16px;">Dark Stone Steps &amp; Snake Doors</div>
+      <button class="px-btn gold" id="btnGatePlay" style="width:100%; justify-content:center; padding:13px; font-family:'Press Start 2P',monospace; font-size:13px;">▶ PLAY</button>
+    </div>
+    <div class="gate-card" id="gateCountdownBox" style="display:none; background:transparent; border:none; box-shadow:none;">
+      <div class="countdown-num" id="countdownNum">3</div>
+    </div>
+  </div>
 </body>
 </html>
