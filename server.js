@@ -85,7 +85,7 @@ function handleClientMessage(client, raw) {
   if (msg.type === 'CREATE') {
     leaveCurrentRoom(client);
     const code = makeRoomCode();
-    const game = ['ludo', 'snake', 'bomb', 'bingo', 'tennis'].includes(msg.game) ? msg.game : 'ludo';
+    const game = ['ludo', 'snake', 'bomb', 'bingo', 'tennis', 'carrom'].includes(msg.game) ? msg.game : 'ludo';
     const maxPlayers = game === 'bomb' ? 2 : 4;
     const room = { code, game, maxPlayers, hostSeat: 0, started: false, teamMode: 'solo', clients: new Map(), bombPlates: {} };
     client.seat = 0; client.nick = String(msg.nick || 'PLAYER').slice(0, 12);
@@ -130,9 +130,9 @@ function handleClientMessage(client, raw) {
     return;
   }
 
-  if (msg.type === 'SET_MODE' && room.game === 'ludo') {
+  if (msg.type === 'SET_MODE') {
     if (client.seat !== room.hostSeat) return;
-    room.teamMode = msg.teamMode === '2v2' ? '2v2' : 'solo';
+    room.teamMode = msg.teamMode || 'solo';
     sendRoomUpdate(room);
     return;
   }
@@ -142,8 +142,8 @@ function handleClientMessage(client, raw) {
     if (room.clients.size < 2) { sendJSON(client, { type: 'ERROR', message: 'Need at least 2 players!' }); return; }
     room.started = true;
     room.bombPlates = {};
-    if (msg.teamMode) room.teamMode = msg.teamMode === '2v2' ? '2v2' : 'solo';
-    broadcastRoom(room, { type: 'START_GAME', seats: getRoomSeats(room), teamMode: room.teamMode });
+    if (msg.teamMode) room.teamMode = msg.teamMode;
+    broadcastRoom(room, { type: 'START_GAME', seats: getRoomSeats(room), teamMode: room.teamMode, boardData: msg.boardData || null });
     return;
   }
 
@@ -197,6 +197,12 @@ function handleClientMessage(client, raw) {
     return;
   }
 
+  // Pixel Carrom
+  if (msg.type === 'CARROM_SHOT' && room.game === 'carrom') {
+    broadcastRoom(room, { type: 'CARROM_SHOT', seat: client.seat, sx: Number(msg.sx)||220, sy: Number(msg.sy)||220, vx: Number(msg.vx)||0, vy: Number(msg.vy)||0 });
+    return;
+  }
+
   // Table Tennis 3D
   if (msg.type === 'TT_PADDLE' && room.game === 'tennis') {
     broadcastRoom(room, { type: 'TT_PADDLE', seat: client.seat, x: Number(msg.x) || 0 });
@@ -224,7 +230,9 @@ const ROUTES = {
   '/bingo': 'bingo.html',
   '/bingo.html': 'bingo.html',
   '/tennis': 'tennis.html',
-  '/tennis.html': 'tennis.html'
+  '/tennis.html': 'tennis.html',
+  '/carrom': 'carrom.html',
+  '/carrom.html': 'carrom.html'
 };
 
 const server = http.createServer((req, res) => {
