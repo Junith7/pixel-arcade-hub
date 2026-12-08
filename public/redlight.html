@@ -163,7 +163,7 @@
   <div class="top-hud glass-panel">
     <div class="light-pill" id="lightPill">🟢 GREEN</div>
     <div class="stat-txt" id="aliveStat">ALIVE: 10/10</div>
-    <div class="stat-txt" id="timerStat">⏱ 60s</div>
+    <div class="stat-txt" id="timerStat">⏱ 90s</div>
   </div>
 
   <div class="spec-banner" id="specBanner">🏆 YOU CROSSED! WATCHING OTHERS...</div>
@@ -308,8 +308,8 @@
     scene.add(sun);
 
     // Track: Z = +28 (Start) -> Z = -28 (Finish Line), Doll at Z = -34
-    const TRACK_START_Z = -21.5;
-    const TRACK_END_Z = 19;
+    const TRACK_START_Z = -25.5;
+    const TRACK_END_Z = 20;
     const fallbackWorldGroup = new THREE.Group();
     scene.add(fallbackWorldGroup);
     const sand = new THREE.Mesh(
@@ -531,7 +531,7 @@
       if (!info) return;
       const qPitch = new THREE.Quaternion().setFromAxisAngle(info.pitchAxis, pitchAngle);
       const qRoll = new THREE.Quaternion().setFromAxisAngle(info.rollAxis, rollAngle);
-      info.bone.quaternion.copy(info.baseQ).multiply(qRoll).multiply(qPitch);
+      info.bone.quaternion.copy(info.baseQ).multiply(qPitch).multiply(qRoll);
     }
 
     function clonePlayer456Mesh(isMe) {
@@ -650,12 +650,13 @@
       light: 'GREEN',
       redGraceUntil: 0,
       nextLightAt: 0,
-      timeLeft: 60,
+      timeLeft: 90,
       gameOver: false,
       holdingRun: false,
       bloodDrops: [],
       lasers: [],
-      shake: 0
+      shake: 0,
+      camYaw: 0
     };
     let net = { ws: null, roomCode: null, isHost: false, mySeat: 0 };
 
@@ -676,12 +677,13 @@
 
       state.onlineMode = !!onlineSeats;
       state.light = 'GREEN';
-      state.timeLeft = 60;
+      state.timeLeft = 90;
       state.gameOver = false;
       state.holdingRun = false;
       state.bloodDrops = [];
       state.lasers = [];
       state.shake = 0;
+      state.camYaw = 0;
       state.nextLightAt = performance.now() + randomGreenDuration();
       dollHeadGroup.rotation.y = Math.PI; // Facing away on Green!
       eyeMat.color.setHex(0x111827);
@@ -875,8 +877,8 @@
 
           const ud = p.mesh.userData;
           if (p.running) {
-            p.progress = Math.min(100, p.progress + dt * 15.5);
-            p.animT += dt * 11.5;
+            p.progress = Math.min(100, p.progress + dt * 6.5);
+            p.animT += dt * 9.5;
             const swing = Math.sin(p.animT) * 0.62;
             const lKnee = Math.max(0, -Math.sin(p.animT)) * 0.75;
             const rKnee = Math.max(0, Math.sin(p.animT)) * 0.75;
@@ -957,12 +959,17 @@
           camera.position.lerp(new THREE.Vector3(0, 6.2, 23.5), 0.08);
           camera.lookAt(0, 1.5, -6);
         } else {
-          // Extended Third-Person View behind player looking forward toward +Z Doll!
-          const targetCamX = me.mesh.position.x * 0.45 + (Math.random() - 0.5) * state.shake;
-          const targetCamY = 3.2 + (Math.random() - 0.5) * state.shake;
-          const targetCamZ = Math.max(-28.6, me.mesh.position.z - 6.2);
-          camera.position.lerp(new THREE.Vector3(targetCamX, targetCamY, targetCamZ), 0.14);
-          camera.lookAt(me.mesh.position.x * 0.35, 2.0, me.mesh.position.z + 18);
+          // Extended Third-Person View with Swipe-to-Look-Around (camYaw)!
+          const orbitDist = 6.2;
+          const camOffX = -Math.sin(state.camYaw) * orbitDist;
+          const camOffZ = -Math.cos(state.camYaw) * orbitDist;
+          const targetCamX = Math.max(-14.2, Math.min(14.2, me.mesh.position.x + camOffX)) + (Math.random() - 0.5) * state.shake;
+          const targetCamY = 3.3 + (Math.random() - 0.5) * state.shake;
+          const targetCamZ = Math.max(-29.2, Math.min(28.5, me.mesh.position.z + camOffZ));
+          camera.position.lerp(new THREE.Vector3(targetCamX, targetCamY, targetCamZ), 0.16);
+          const lookX = me.mesh.position.x + Math.sin(state.camYaw) * 14;
+          const lookZ = me.mesh.position.z + Math.cos(state.camYaw) * 14;
+          camera.lookAt(lookX, 2.0, lookZ);
         }
       } else {
         camera.position.set(0, 3.6, -27.5);
@@ -971,6 +978,20 @@
 
       renderer.render(scene, camera);
     }
+
+    // Swipe Camera Left / Right on 3D Viewport to look at side players
+    let camSwipe = { active: false, lastX: 0 };
+    renderer.domElement.addEventListener('pointerdown', (e) => {
+      camSwipe.active = true;
+      camSwipe.lastX = e.clientX;
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!camSwipe.active) return;
+      const dx = e.clientX - camSwipe.lastX;
+      camSwipe.lastX = e.clientX;
+      state.camYaw = Math.max(-1.6, Math.min(1.6, state.camYaw - dx * 0.008));
+    });
+    window.addEventListener('pointerup', () => { camSwipe.active = false; });
 
     const btnRun = document.getElementById('btnRun');
     function setRun(v) {
