@@ -212,23 +212,24 @@
     }
     /* Dedicated Text Zone strictly below center cards & above bottom hand */
     .text-zone {
-      position: fixed; bottom: 192px; left: 50%; transform: translateX(-50%);
-      width: min(56vw, 340px); display: flex; flex-direction: column; align-items: center; gap: 6px;
+      position: fixed; bottom: 184px; left: 50%; transform: translateX(-50%);
+      width: min(64vw, 390px); display: flex; flex-direction: column; align-items: center; gap: 6px;
       z-index: 7; pointer-events: none; text-align: center;
     }
     .choosing-msg {
-      font-size: clamp(10px, 2.5vw, 13px); font-weight: 700; color: #f8fafc;
-      text-shadow: 0 2px 8px rgba(0,0,0,0.85); line-height: 1.45;
-      background: rgba(10, 22, 42, 0.85); padding: 7px 12px; border-radius: 10px;
-      border: 1px solid rgba(255,255,255,0.22);
+      font-size: clamp(13px, 3.2vw, 16px); font-weight: 700; color: #f8fafc;
+      text-shadow: 0 2px 8px rgba(0,0,0,0.85); line-height: 1.5;
+      background: rgba(8, 18, 36, 0.92); padding: 10px 14px; border-radius: 12px;
+      border: 2px solid rgba(125, 211, 252, 0.45);
+      box-shadow: 0 6px 20px rgba(0,0,0,0.65);
     }
     .neon-card-txt {
-      display: inline-block; padding: 1px 7px; border-radius: 6px;
-      font-family: 'Press Start 2P', monospace; font-size: 10px;
-      color: #00f5ff; background: rgba(0, 245, 255, 0.14);
-      border: 1px solid #00f5ff;
-      text-shadow: 0 0 8px #00f5ff, 0 0 14px #38bdf8;
-      box-shadow: 0 0 10px rgba(0, 245, 255, 0.45);
+      display: inline-block; padding: 3px 10px; margin: 2px 0; border-radius: 8px;
+      font-family: 'Press Start 2P', monospace; font-size: clamp(13px, 3.5vw, 17px);
+      color: #00f5ff; background: rgba(0, 245, 255, 0.18);
+      border: 2px solid #00f5ff;
+      text-shadow: 0 0 10px #00f5ff, 0 0 18px #38bdf8;
+      box-shadow: 0 0 14px rgba(0, 245, 255, 0.6);
     }
     .pair-flash {
       padding: 5px 11px; border-radius: 16px;
@@ -874,10 +875,12 @@
       state.busy = true;
       const asker = state.players[state.turn];
       const target = state.players[targetSeat];
-      document.getElementById('choosingMsg').innerHTML = `<span style="color:#ffd036;">${asker.name}</span> asked <span style="color:#7dd3fc;">${target.name}</span> for <span class="neon-card-txt">${rank} ${RANK_ANIMALS[rank] || ''}</span>!`;
+      document.getElementById('choosingMsg').innerHTML = `<span style="color:#ffd036;">${asker.name}</span> asked <span style="color:#7dd3fc;">${target.name}</span> for<br/><span class="neon-card-txt">${rank} ${RANK_ANIMALS[rank] || ''}</span>`;
 
-      const matching = target.hand.filter(c => c.rank === rank);
-      if (matching.length > 0) {
+      setTimeout(() => {
+        if (state.gameOver) return;
+        const matching = target.hand.filter(c => c.rank === rank);
+        if (matching.length > 0) {
         // Transfer all matching cards!
         const fromRect = getSeatRect(targetSeat);
         const toRect = getSeatRect(state.turn);
@@ -950,6 +953,7 @@
           });
         }, 650);
       }
+      }, 2000);
     }
 
     function maybeTriggerBot() {

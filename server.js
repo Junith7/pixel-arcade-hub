@@ -86,7 +86,7 @@ function handleClientMessage(client, raw) {
     leaveCurrentRoom(client);
     const code = makeRoomCode();
     const game = ['ludo', 'snake', 'bomb', 'bingo', 'tennis', 'carrom', 'memory', 'jenga', 'connect', 'snowball', 'cuppong', 'animalstack', 'pullrope', 'zombie', 'gofish', 'redlight', 'draw'].includes(msg.game) ? msg.game : 'ludo';
-    const maxPlayers = (game === 'redlight' || game === 'draw') ? 10 : ((game === 'bomb' || game === 'memory' || game === 'jenga' || game === 'connect' || game === 'snowball' || game === 'pullrope') ? 2 : 4);
+    const maxPlayers = (game === 'redlight' || game === 'draw' || game === 'bingo') ? 10 : ((game === 'bomb' || game === 'memory' || game === 'jenga' || game === 'connect' || game === 'snowball' || game === 'pullrope') ? 2 : 4);
     const room = { code, game, maxPlayers, hostSeat: 0, started: false, teamMode: 'solo', clients: new Map(), bombPlates: {} };
     client.seat = 0; client.nick = String(msg.nick || 'PLAYER').slice(0, 12);
     client.isBot = false; client.room = room;

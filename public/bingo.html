@@ -189,6 +189,21 @@
     }
 
     .tile-3d.shake-err { animation: errShake 0.22s steps(3); }
+    .bingo-claim-wrap { margin-top: 12px; display: flex; justify-content: center; }
+    .bingo-claim-btn {
+      width: min(100%, 340px); padding: 13px 18px;
+      font-family: 'Press Start 2P', monospace; font-size: 14px;
+      background: linear-gradient(180deg, #4b3b7a, #2c204d); color: #a99ec9;
+      border: 3px solid rgba(255,255,255,0.28); box-shadow: 0 5px 0 #120c24;
+      cursor: pointer; transition: transform 0.08s, box-shadow 0.08s;
+    }
+    .bingo-claim-btn.ready {
+      background: linear-gradient(180deg, #ffe074, #e08d0b); color: #211000;
+      border-color: #fff6be; box-shadow: 0 5px 0 #663d02, 0 0 22px rgba(255, 208, 54, 0.8);
+      animation: bingoPulse 0.65s ease-in-out infinite alternate;
+    }
+    .bingo-claim-btn:active { transform: translateY(3px); }
+    @keyframes bingoPulse { from { transform: scale(1); } to { transform: scale(1.04); } }
 
     @keyframes crunchStamp {
       0% { transform: scale(1.28) translateY(-4px); }
@@ -224,7 +239,7 @@
       display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50;
     }
     .modal-backdrop.open { display: flex; }
-    .modal-box { width: 100%; max-width: 440px; background: rgba(22,16,38,0.95); border: 3px solid var(--gold); padding: 18px; }
+    .modal-box { width: 100%; max-width: 440px; background: rgba(22,16,38,0.95); border: 3px solid var(--gold); padding: 18px; max-height: 90vh; overflow-y: auto; }
     .modal-title { font-family: 'Press Start 2P', monospace; font-size: 13px; color: #ffea8a; margin: 0 0 12px 0; }
     .px-field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 10px; }
     .px-field label { font-size: 11px; color: var(--text-dim); }
@@ -346,6 +361,9 @@
         <div class="col-hdr">O</div>
       </div>
       <div class="bingo-grid" id="bingoGrid"></div>
+      <div class="bingo-claim-wrap">
+        <button class="bingo-claim-btn" id="btnClaimBingo">📣 BINGO!</button>
+      </div>
     </section>
 
     <section class="others-section glass-box">
@@ -386,7 +404,14 @@
         <button class="px-btn cyan" id="btnJoinRoom">JOIN</button>
         <button class="px-btn gold" id="btnCreateRoom">CREATE</button>
       </div>
-      <div class="online-status" id="onlineStatus">Create a room, add Bots or invite up to 3 friends!</div>
+      <div class="px-field" style="margin-top:8px;">
+        <label>WIN MODE</label>
+        <div class="mode-pills" id="onlineBingoModePills">
+          <button class="mode-pill selected" data-bm="1line">1 LINE (5)</button>
+          <button class="mode-pill" data-bm="full">FULL BINGO</button>
+        </div>
+      </div>
+      <div class="online-status" id="onlineStatus">Create a room, add Bots or invite up to 10 players!</div>
       <div id="onlineLobbyList"></div>
       <div class="modal-actions">
         <button class="px-btn cyan" id="btnAddBot" style="display:none;">🤖 + ADD BOT</button>
@@ -401,7 +426,7 @@
     <div class="modal-box" style="text-align:center;">
       <div style="font-size:40px; margin-bottom:8px;">🏆</div>
       <h2 class="modal-title" id="winnerTitle">BINGO! YOU WIN!</h2>
-      <div style="font-size:12px; color:#b5aad1; margin-bottom:14px;">Completed 5 B-I-N-G-O lines first!</div>
+      <div style="font-size:12px; color:#b5aad1; margin-bottom:14px;" id="winnerSub">Completed 5 in a row!</div>
       <div class="modal-actions" style="justify-content:center;">
         <button class="px-btn gold" id="btnPlayAgain">PLAY AGAIN ▶</button>
       </div>
@@ -414,7 +439,11 @@
     <div class="gate-card" id="gateStartBox">
       <div style="font-size:36px; margin-bottom:10px;">🎯</div>
       <h2 class="modal-title" style="margin-bottom:8px;">PIXEL BINGO 75</h2>
-      <div style="font-size:12px; color:#b5aad1; margin-bottom:16px;">B-I-N-G-O Columns • Voice Caller</div>
+      <div style="font-size:12px; color:#b5aad1; margin-bottom:12px;">B-I-N-G-O Columns • Voice Caller</div>
+      <div class="mode-pills" id="gateBingoModePills" style="justify-content:center; margin-bottom:14px;">
+        <button class="mode-pill selected" data-bm="1line">1 LINE (5)</button>
+        <button class="mode-pill" data-bm="full">FULL BINGO</button>
+      </div>
       <button class="px-btn gold" id="btnGatePlay" style="width:100%; justify-content:center; padding:13px; font-family:'Press Start 2P',monospace; font-size:13px;">▶ PLAY</button>
       <button class="px-btn cyan" id="btnGateOnline" style="width:100%; justify-content:center; margin-top:8px; padding:11px; font-family:'Press Start 2P',monospace; font-size:11px;">🌐 ONLINE</button>
     </div>
@@ -528,7 +557,7 @@
     let state = {
       players: [], mySeat: 0, onlineMode: false,
       calledNumbers: new Set(), calledList: [], remainingPool: [],
-      phase: 'PLAY', prevMyLines: 0
+      phase: 'PLAY', prevMyLines: 0, winMode: '1line'
     };
     let net = { ws: null, roomCode: null, isHost: false, mySeat: 0 };
     let spinTimer = null;
@@ -543,7 +572,9 @@
 
     function clearTimers() { if (spinTimer) { clearTimeout(spinTimer); spinTimer = null; } }
 
-    function startNewMatch(onlineSeats = null) {
+    let selectedBingoMode = '1line';
+    function startNewMatch(onlineSeats = null, modeOverride = null) {
+      state.winMode = modeOverride || selectedBingoMode || '1line';
       clearTimers();
       state.calledNumbers = new Set();
       state.calledList = [];
@@ -578,6 +609,7 @@
       spinnerDrum.classList.remove('spinning', 'pop');
       historyStrip.innerHTML = '';
       document.getElementById('winnerModal').classList.remove('open');
+      document.getElementById('btnClaimBingo').classList.remove('ready');
       renderBoard();
       renderOthers();
 
@@ -671,12 +703,36 @@
       checkWin(me);
     }
 
+    function hasCompletedBingo(player) {
+      return state.winMode === 'full'
+        ? player.marked.every(Boolean)
+        : player.lines >= 1;
+    }
+
+    function claimBingoWin(player) {
+      if (state.phase !== 'PLAY') return;
+      state.phase = 'GAME_OVER'; clearTimers(); sfx.bingoWin();
+      document.getElementById('btnClaimBingo').classList.remove('ready');
+      if (state.onlineMode) sendWS({ type: 'BINGO_WIN', winnerName: player.name });
+      document.getElementById('winnerTitle').textContent = state.winMode === 'full'
+        ? `FULL BINGO! ${player.name} WINS!`
+        : `BINGO! ${player.name} WINS!`;
+      document.getElementById('winnerSub').textContent = state.winMode === 'full'
+        ? 'Marked all 25 squares!'
+        : 'Completed a 5-number line first!';
+      document.getElementById('winnerModal').classList.add('open');
+    }
+
     function checkWin(player) {
-      if (player.lines >= 5 && state.phase === 'PLAY') {
-        state.phase = 'GAME_OVER'; clearTimers(); sfx.bingoWin();
-        if (state.onlineMode) sendWS({ type: 'BINGO_WIN', winnerName: player.name });
-        document.getElementById('winnerTitle').textContent = `BINGO! ${player.name} WINS!`;
-        document.getElementById('winnerModal').classList.add('open');
+      if (state.phase !== 'PLAY') return;
+      if (!hasCompletedBingo(player)) return;
+      if (player.seat === state.mySeat) {
+        document.getElementById('btnClaimBingo').classList.add('ready');
+        subStatus.textContent = 'BINGO READY! TAP THE "📣 BINGO!" BUTTON TO WIN!';
+      } else if (player.mode === 'bot') {
+        setTimeout(() => {
+          if (state.phase === 'PLAY' && hasCompletedBingo(player)) claimBingoWin(player);
+        }, 1100);
       }
     }
 
@@ -741,14 +797,14 @@
             net.roomCode = msg.code;
             if (typeof msg.yourSeat === 'number') net.mySeat = msg.yourSeat;
             net.isHost = (net.mySeat === msg.hostSeat);
-            st.textContent = `Room ${msg.code} (${msg.seats.length}/4 players)`;
+            st.textContent = `Room ${msg.code} (${msg.seats.length}/10 players)`;
             document.getElementById('onlineLobbyList').innerHTML = msg.seats.map(s => `
               <div class="setup-row"><span>🎯 ${s.nick}</span><span>${s.isBot ? 'BOT' : (s.seat === msg.hostSeat ? 'HOST' : 'READY')}</span></div>
             `).join('');
-            document.getElementById('btnAddBot').style.display = (net.isHost && msg.seats.length < 4) ? 'inline-flex' : 'none';
+            document.getElementById('btnAddBot').style.display = (net.isHost && msg.seats.length < 10) ? 'inline-flex' : 'none';
             document.getElementById('btnStartOnline').style.display = (net.isHost && msg.seats.length >= 2) ? 'inline-flex' : 'none';
           }
-          if (msg.type === 'START_GAME') { document.getElementById('onlineModal').classList.remove('open'); runCountdown(() => startNewMatch(msg.seats)); }
+          if (msg.type === 'START_GAME') { document.getElementById('onlineModal').classList.remove('open'); runCountdown(() => startNewMatch(msg.seats, msg.teamMode || '1line')); }
           if (msg.type === 'CALL_NUM') runSpinAnimation(msg.num);
           if (msg.type === 'MARK_UPDATE') {
             const p = state.players.find(x => x.seat === msg.seat);
@@ -798,9 +854,24 @@
       connectAndSend({ type: 'JOIN', game: 'bingo', nick: document.getElementById('inpNick').value.trim() || 'PLAYER', code });
     });
     document.getElementById('btnAddBot').addEventListener('click', () => sendWS({ type: 'ADD_BOT' }));
-    document.getElementById('btnStartOnline').addEventListener('click', () => sendWS({ type: 'START_GAME' }));
+    document.getElementById('btnStartOnline').addEventListener('click', () => sendWS({ type: 'START_GAME', teamMode: selectedBingoMode }));
+    document.getElementById('btnClaimBingo').addEventListener('click', (e) => {
+      if (window.__GAME_PAUSED || state.phase !== 'PLAY') return;
+      const me = state.players.find(p => p.seat === state.mySeat) || state.players[0];
+      if (!me) return;
+      if (hasCompletedBingo(me)) {
+        claimBingoWin(me);
+      } else {
+        sfx.err();
+        const btn = e.currentTarget;
+        btn.classList.remove('shake-err'); void btn.offsetWidth; btn.classList.add('shake-err');
+        subStatus.textContent = state.winMode === 'full'
+          ? 'Mark all 25 squares before pressing BINGO!'
+          : 'Complete a 5-number line before pressing BINGO!';
+      }
+    });
     document.getElementById('btnPlayAgain').addEventListener('click', () => {
-      if (state.onlineMode && net.isHost) sendWS({ type: 'START_GAME' });
+      if (state.onlineMode && net.isHost) sendWS({ type: 'START_GAME', teamMode: selectedBingoMode });
       else startNewMatch(null);
     });
 
@@ -829,6 +900,13 @@
     }
     document.getElementById('btnOnline').addEventListener('click', () => { gateOverlay.classList.remove('open'); });
     
+    
+    document.querySelectorAll('#gateBingoModePills .mode-pill, #onlineBingoModePills .mode-pill').forEach(b => {
+      b.addEventListener('click', () => {
+        selectedBingoMode = b.dataset.bm;
+        document.querySelectorAll('[data-bm]').forEach(x => x.classList.toggle('selected', x.dataset.bm === selectedBingoMode));
+      });
+    });
     document.getElementById('btnGateOnline').addEventListener('click', () => { gateOverlay.classList.remove('open'); document.getElementById('btnOnline').click(); });
     document.getElementById('btnGatePlay').addEventListener('click', () => { runCountdown(() => startNewMatch(null)); });
 

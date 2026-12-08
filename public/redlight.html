@@ -657,6 +657,7 @@
       deathPromptShown: false,
       holdingRun: false,
       bloodDrops: [],
+      ragdollChunks: [],
       lasers: [],
       shake: 0,
       camYaw: 0
@@ -687,6 +688,7 @@
       document.getElementById('btnSpectate').style.display = 'none';
       state.holdingRun = false;
       state.bloodDrops = [];
+      state.ragdollChunks = [];
       state.lasers = [];
       state.shake = 0;
       state.camYaw = 0;
@@ -738,18 +740,20 @@
       p.alive = false;
       p.running = false;
       sfx.gunshot();
-      state.shake = 0.55;
+      state.shake = 0.85;
 
-      // Fall flat on sand
-      p.mesh.rotation.x = -Math.PI / 2;
-      p.mesh.position.y = 0.25;
+      const px = p.mesh.position.x;
+      const pz = p.mesh.position.z;
+
+      // Hide intact character & scatter dismembered ragdoll body pieces!
+      p.mesh.visible = false;
 
       // 3D Red Laser Beams from Doll's eyes
       const eyeY = glbDollHead ? 4.15 : 8.5;
       const eyeZ = glbDollHead ? 22.2 : 22.0;
       const startL = new THREE.Vector3(-0.35, eyeY, eyeZ);
       const startR = new THREE.Vector3(0.35, eyeY, eyeZ);
-      const end = new THREE.Vector3(p.mesh.position.x, 1.2, p.mesh.position.z);
+      const end = new THREE.Vector3(px, 1.2, pz);
       [startL, startR].forEach(st => {
         const geo = new THREE.BufferGeometry().setFromPoints([st, end]);
         const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: 0xff0033 }));
@@ -757,28 +761,59 @@
         state.lasers.push({ mesh: line, life: 1 });
       });
 
-      // 3D Blood Pool on Sand
-      const pool = new THREE.Mesh(
-        new THREE.CircleGeometry(1.15, 14),
-        new THREE.MeshBasicMaterial({ color: 0x991b1b, transparent: true, opacity: 0.88 })
-      );
-      pool.rotation.x = -Math.PI / 2;
-      pool.position.set(p.mesh.position.x, 0.03, p.mesh.position.z);
-      fxGroup.add(pool);
+      // Multiple Spreading Blood Pools on Sand
+      const poolMat = new THREE.MeshBasicMaterial({ color: 0x7f1d1d, transparent: true, opacity: 0.9 });
+      for (let k = 0; k < 4; k++) {
+        const pool = new THREE.Mesh(new THREE.CircleGeometry(0.65 + Math.random() * 0.85, 12), poolMat);
+        pool.rotation.x = -Math.PI / 2;
+        pool.position.set(px + (Math.random() - 0.5) * 1.4, 0.03 + k * 0.002, pz + (Math.random() - 0.5) * 1.6);
+        fxGroup.add(pool);
+      }
 
-      // 3D Gore Blood Droplets
-      const dropGeo = new THREE.SphereGeometry(0.11, 6, 6);
+      // Ragdoll Dismembered Body Chunks (Head, Torso, 2 Arms, 2 Legs, Gore chunks flying & bouncing!)
+      const suitMat = new THREE.MeshStandardMaterial({ color: p.seat === state.mySeat ? 0x10b981 : 0x0d9488, roughness: 0.6 });
+      const skinBloodMat = new THREE.MeshStandardMaterial({ color: 0xdca88a, roughness: 0.6 });
+      const goreMat = new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.4 });
+      const chunkDefs = [
+        { geo: new THREE.BoxGeometry(0.58, 0.72, 0.34), mat: suitMat, y: 1.3 },
+        { geo: new THREE.SphereGeometry(0.27, 10, 10), mat: skinBloodMat, y: 1.9 },
+        { geo: new THREE.CylinderGeometry(0.11, 0.1, 0.75, 7), mat: suitMat, y: 1.4 },
+        { geo: new THREE.CylinderGeometry(0.11, 0.1, 0.75, 7), mat: suitMat, y: 1.4 },
+        { geo: new THREE.CylinderGeometry(0.13, 0.11, 0.85, 7), mat: suitMat, y: 0.7 },
+        { geo: new THREE.CylinderGeometry(0.13, 0.11, 0.85, 7), mat: suitMat, y: 0.7 },
+        { geo: new THREE.BoxGeometry(0.28, 0.24, 0.26), mat: goreMat, y: 1.1 },
+        { geo: new THREE.BoxGeometry(0.24, 0.22, 0.24), mat: goreMat, y: 1.2 }
+      ];
+      chunkDefs.forEach((cd) => {
+        const m = new THREE.Mesh(cd.geo, cd.mat);
+        m.position.set(px + (Math.random() - 0.5) * 0.35, cd.y, pz + (Math.random() - 0.5) * 0.35);
+        m.castShadow = true;
+        fxGroup.add(m);
+        state.ragdollChunks.push({
+          mesh: m,
+          vx: (Math.random() - 0.5) * 0.32,
+          vy: 0.14 + Math.random() * 0.24,
+          vz: -0.08 - Math.random() * 0.26,
+          vrx: (Math.random() - 0.5) * 0.35,
+          vry: (Math.random() - 0.5) * 0.35,
+          vrz: (Math.random() - 0.5) * 0.35,
+          bounces: 0
+        });
+      });
+
+      // 48 Flying 3D Blood Droplets
+      const dropGeo = new THREE.SphereGeometry(0.12, 6, 6);
       const dropMat = new THREE.MeshBasicMaterial({ color: 0xdc2626 });
-      for (let i = 0; i < 24; i++) {
+      for (let i = 0; i < 48; i++) {
         const d = new THREE.Mesh(dropGeo, dropMat);
-        d.position.set(p.mesh.position.x, 1.1, p.mesh.position.z);
+        d.position.set(px, 1.15, pz);
         fxGroup.add(d);
         state.bloodDrops.push({
           mesh: d,
-          vx: (Math.random() - 0.5) * 0.26,
-          vy: 0.08 + Math.random() * 0.22,
-          vz: (Math.random() - 0.5) * 0.26,
-          life: 1
+          vx: (Math.random() - 0.5) * 0.4,
+          vy: 0.1 + Math.random() * 0.3,
+          vz: (Math.random() - 0.5) * 0.4,
+          life: 1.25
         });
       }
 
@@ -948,6 +983,26 @@
           }
         }
         updateHUD();
+      }
+
+      // Ragdoll Dismembered Chunks Physics
+      for (let i = 0; i < state.ragdollChunks.length; i++) {
+        const c = state.ragdollChunks[i];
+        if (c.bounces > 3) continue;
+        c.mesh.position.x += c.vx;
+        c.mesh.position.y += c.vy;
+        c.mesh.position.z += c.vz;
+        c.mesh.rotation.x += c.vrx;
+        c.mesh.rotation.y += c.vry;
+        c.mesh.rotation.z += c.vrz;
+        c.vy -= 0.016;
+        if (c.mesh.position.y <= 0.16) {
+          c.mesh.position.y = 0.16;
+          c.vy = Math.abs(c.vy) * 0.42;
+          c.vx *= 0.6; c.vz *= 0.6;
+          c.vrx *= 0.5; c.vry *= 0.5; c.vrz *= 0.5;
+          c.bounces++;
+        }
       }
 
       // Blood & Laser FX

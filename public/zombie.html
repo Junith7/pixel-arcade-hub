@@ -44,6 +44,23 @@
       from { filter: brightness(0.9); }
       to { filter: brightness(1.18); }
     }
+    .zombie-shadow-walker {
+      position: fixed; bottom: 110px; left: -160px; width: 120px; height: 190px;
+      z-index: 1; pointer-events: none; opacity: 0;
+      filter: blur(2.5px) drop-shadow(0 0 14px rgba(0, 0, 0, 0.95));
+    }
+    body.has-zombie .zombie-shadow-walker {
+      opacity: 0.48;
+      animation: zombieShadowWalk 12s linear infinite, zombieLimpBob 0.9s ease-in-out infinite alternate;
+    }
+    @keyframes zombieShadowWalk {
+      0% { left: -150px; }
+      100% { left: calc(100vw + 60px); }
+    }
+    @keyframes zombieLimpBob {
+      0% { transform: translateY(0px) rotate(-3deg); }
+      100% { transform: translateY(-9px) rotate(4deg); }
+    }
     .center-deck-stack {
       position: fixed; top: 45%; left: 50%; transform: translate(-50%, -50%);
       width: 64px; height: 92px; z-index: 22; display: none;
@@ -207,23 +224,23 @@
       transform: translateX(60%); transition: transform 0.55s ease;
     }
 
-    .side-back.pickable {
+    .side-back.pickable, .mini-back.pickable {
       cursor: pointer;
       border-color: #a5f3fc;
-      box-shadow: 0 0 10px rgba(56, 189, 248, 0.35);
+      box-shadow: 0 0 10px rgba(56, 189, 248, 0.4);
     }
-    .side-back.pickable:hover {
-      transform: translateX(-10px);
-      border-color: #ffd036;
-    }
+    .side-back.pickable:hover { transform: translateX(-10px); border-color: #ffd036; }
+    .mini-back.pickable:hover { transform: translateY(8px); border-color: #ffd036; }
     /* 1st-click Selected / Mentioned Card! */
-    .side-back.selected-card {
+    .side-back.selected-card, .mini-back.selected-card {
       transform: translateX(-24px) scale(1.16) !important;
       border: 3px solid #ffd036 !important;
       box-shadow: 0 0 20px rgba(255, 208, 54, 0.9), 0 6px 14px rgba(0,0,0,0.75) !important;
       z-index: 15 !important;
       background: linear-gradient(145deg, #4c1d95, #1e1b4b) !important;
     }
+    .mini-back.selected-card { transform: translateY(16px) scale(1.16) !important; }
+    .left-cards .side-back.selected-card { transform: translateX(24px) scale(1.16) !important; }
     .tap-confirm-tag {
       position: fixed; right: 94px; top: 44%; transform: translateY(-50%);
       padding: 6px 10px; border-radius: 8px;
@@ -362,6 +379,19 @@
   </div>
 
   <div class="horror-vignette"></div>
+  <div class="zombie-shadow-walker">
+    <svg viewBox="0 0 120 190" fill="#020a04">
+      <!-- Head & hunched shoulders -->
+      <circle cx="62" cy="30" r="20" />
+      <path d="M36,52 Q62,45 86,56 L82,115 L40,115 Z" />
+      <!-- Outstretched zombie arms -->
+      <path d="M80,62 L118,54 L116,66 L78,74 Z" />
+      <path d="M76,72 L114,72 L112,83 L74,82 Z" />
+      <!-- Limping legs -->
+      <path d="M44,114 L34,185 L48,185 L56,114 Z" />
+      <path d="M66,114 L78,185 L92,185 L78,114 Z" />
+    </svg>
+  </div>
   <div class="center-deck-stack" id="centerDeckStack">
     <div class="deck-layer" style="transform:translate(-3px,-3px);">🃏</div>
     <div class="deck-layer" style="transform:translate(0,0);">🃏</div>
@@ -554,17 +584,19 @@
       zombieHit() {
         if (!this.enabled) return;
         this.init(); if (!this.ctx) return;
-        // Eerie Zombie Groan
         const t = this.ctx.currentTime;
+        // Creepy Horror Sting + Low Zombie Groan
+        this.tone(740, 0.35, 'sawtooth', 0.08, 698, 0);
+        this.tone(784, 0.35, 'sawtooth', 0.07, 740, 0.02);
         const osc1 = this.ctx.createOscillator(), osc2 = this.ctx.createOscillator();
         const flt = this.ctx.createBiquadFilter(), g = this.ctx.createGain();
         osc1.type = 'sawtooth'; osc2.type = 'triangle';
-        osc1.frequency.setValueAtTime(115, t); osc1.frequency.linearRampToValueAtTime(68, t + 0.65);
-        osc2.frequency.setValueAtTime(119, t); osc2.frequency.linearRampToValueAtTime(64, t + 0.65);
-        flt.type = 'lowpass'; flt.frequency.setValueAtTime(420, t); flt.frequency.linearRampToValueAtTime(180, t + 0.65);
-        g.gain.setValueAtTime(0.24, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.7);
+        osc1.frequency.setValueAtTime(118, t); osc1.frequency.linearRampToValueAtTime(62, t + 0.85);
+        osc2.frequency.setValueAtTime(123, t); osc2.frequency.linearRampToValueAtTime(59, t + 0.85);
+        flt.type = 'lowpass'; flt.frequency.setValueAtTime(480, t); flt.frequency.linearRampToValueAtTime(160, t + 0.85);
+        g.gain.setValueAtTime(0.28, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.9);
         osc1.connect(flt); osc2.connect(flt); flt.connect(g); g.connect(this.ctx.destination);
-        osc1.start(t); osc2.start(t); osc1.stop(t + 0.72); osc2.stop(t + 0.72);
+        osc1.start(t); osc2.start(t); osc1.stop(t + 0.92); osc2.stop(t + 0.92);
       }
       safe() { [523, 659, 784].forEach((f, i) => this.tone(f, 0.09, 'square', 0.11, null, i * 0.07)); }
       countdown(go) { this.tone(go ? 880 : 440, go ? 0.2 : 0.1, 'square', 0.13); }
@@ -789,6 +821,38 @@
       return document.getElementById('badgeRight').getBoundingClientRect();
     }
 
+    function animatePairMergeToCenter(originRect, c1, c2) {
+      const cx = window.innerWidth / 2;
+      const cy = window.innerHeight * 0.44;
+      [c1, c2].forEach((c, idx) => {
+        const el = document.createElement('div');
+        el.className = 'flying-card face-up ' + (c.color === 'red' ? 'red' : '');
+        el.innerHTML = `<div style="font-family:'Press Start 2P',monospace;font-size:10px;">${c.rank}</div><div style="font-size:24px;">${getCardArt(c)}</div>`;
+        el.style.left = (originRect.left + originRect.width / 2 - 27 + (idx === 0 ? -24 : 24)) + 'px';
+        el.style.top = (originRect.top + originRect.height / 2 - 40) + 'px';
+        el.style.transition = 'left 0.42s cubic-bezier(0.22,1,0.36,1), top 0.42s cubic-bezier(0.22,1,0.36,1), transform 0.42s ease, opacity 0.25s ease';
+        document.body.appendChild(el);
+
+        // Step 1: Fly up to center side-by-side
+        requestAnimationFrame(() => {
+          requestAnimationFrame(() => {
+            el.style.left = (cx - 27 + (idx === 0 ? -32 : 32)) + 'px';
+            el.style.top = (cy - 40) + 'px';
+            el.style.transform = 'scale(1.18)';
+          });
+        });
+
+        // Step 2: Merge together at exact center and close!
+        setTimeout(() => {
+          el.style.left = (cx - 27) + 'px';
+          el.style.transform = 'scale(0.2) rotate(12deg)';
+          el.style.opacity = '0';
+        }, 480);
+
+        setTimeout(() => el.remove(), 760);
+      });
+    }
+
     function animateFlyingCard(fromRect, toRect, showFace, card, onDone) {
       const el = document.createElement('div');
       el.className = 'flying-card' + (showFace ? (' face-up ' + (card.isZombie ? 'zombie' : (card.color === 'red' ? 'red' : ''))) : '');
@@ -878,7 +942,7 @@
           }).join('');
 
           if (isPickTarget) {
-            container.querySelectorAll('.side-back').forEach(el => {
+            container.querySelectorAll('.side-back, .mini-back').forEach(el => {
               el.addEventListener('click', () => {
                 const ci = parseInt(el.dataset.cidx, 10);
                 if (state.selectedIdx !== ci) {
@@ -945,6 +1009,7 @@
         if (res.removed.length > 0) {
           const pair = res.removed[0];
           sfx.pair();
+          animatePairMergeToCenter(toRect, pair[0], pair[1]);
           showPairFlash(`${picker.name} MATCHED ${pair[0].rank}${pair[0].suit} + ${pair[1].rank}${pair[1].suit}!`);
         } else if (card.isZombie && picker.seat === state.mySeat) {
           sfx.zombieHit();
