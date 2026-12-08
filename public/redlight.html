@@ -9,6 +9,7 @@
   <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
   <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
   <style>
     :root {
       --bg-void: #0d0814;
@@ -307,7 +308,7 @@
     scene.add(sun);
 
     // Track: Z = +28 (Start) -> Z = -28 (Finish Line), Doll at Z = -34
-    const TRACK_START_Z = -24;
+    const TRACK_START_Z = -21.5;
     const TRACK_END_Z = 19;
     const fallbackWorldGroup = new THREE.Group();
     scene.add(fallbackWorldGroup);
@@ -472,6 +473,7 @@
     // Load Real Uploaded 3D Squid Game World (.glb)
     let glbDollHead = null;
     let glbHeadBaseRotY = 0;
+    let player456Template = null;
     if (THREE.GLTFLoader && window.location.protocol !== 'about:' && !window.location.host.includes('googleusercontent')) {
       const loader = new THREE.GLTFLoader();
       loader.load('/models/squid_world.glb', (gltf) => {
@@ -488,14 +490,72 @@
       }, undefined, () => {
         fallbackWorldGroup.visible = true;
       });
+
+      loader.load('/models/player_456.glb', (gltf) => {
+        player456Template = gltf.scene;
+        player456Template.traverse((obj) => {
+          if (obj.isMesh) { obj.castShadow = true; obj.receiveShadow = true; }
+        });
+        if (state.players.length > 0) upgradePlayersTo456();
+      });
     }
 
     const playersGroup = new THREE.Group();
     const fxGroup = new THREE.Group();
     scene.add(playersGroup, fxGroup);
 
-    // Build Articulated Humanoid 3D Character
+    function clonePlayer456Mesh(isMe) {
+      const clone = THREE.SkeletonUtils.clone(player456Template);
+      clone.scale.setScalar(1.55);
+      // Player 456 GLB faces +Z toward the Doll natively (rotation.y = 0)
+      clone.rotation.y = 0;
+
+      const lThigh = clone.getObjectByName('ValveBiped.Bip01_L_Thigh_55');
+      const rThigh = clone.getObjectByName('ValveBiped.Bip01_R_Thigh_52');
+      const lArm = clone.getObjectByName('ValveBiped.Bip01_L_UpperArm_44');
+      const rArm = clone.getObjectByName('ValveBiped.Bip01_R_UpperArm_23');
+      const spine = clone.getObjectByName('ValveBiped.Bip01_Spine_49');
+
+      clone.userData = {
+        isGlb456: true,
+        lThigh, rThigh, lArm, rArm, spine,
+        baseLThighZ: lThigh ? lThigh.rotation.z : 0,
+        baseRThighZ: rThigh ? rThigh.rotation.z : 0,
+        baseLArmZ: lArm ? lArm.rotation.z : 0,
+        baseRArmZ: rArm ? rArm.rotation.z : 0
+      };
+      if (isMe) {
+        const ring = new THREE.Mesh(
+          new THREE.RingGeometry(0.42, 0.54, 18),
+          new THREE.MeshBasicMaterial({ color: 0xffd036, side: THREE.DoubleSide })
+        );
+        ring.rotation.x = -Math.PI / 2;
+        ring.position.y = 0.04;
+        clone.add(ring);
+      }
+      return clone;
+    }
+
+    function upgradePlayersTo456() {
+      if (!player456Template) return;
+      state.players.forEach(p => {
+        if (!p.mesh || p.mesh.userData.isGlb456) return;
+        const pos = p.mesh.position.clone();
+        const alive = p.alive;
+        playersGroup.remove(p.mesh);
+        const m = clonePlayer456Mesh(p.seat === state.mySeat);
+        m.position.copy(pos);
+        if (!alive) { m.rotation.x = -Math.PI / 2; m.position.y = 0.25; }
+        playersGroup.add(m);
+        p.mesh = m;
+      });
+    }
+
+    // Build Articulated Humanoid 3D Character (uses Player 456 GLB when loaded, fallback otherwise)
     function createHumanMesh(isMe) {
+      if (player456Template && THREE.SkeletonUtils) {
+        return clonePlayer456Mesh(isMe);
+      }
       const g = new THREE.Group();
       const suitMat = new THREE.MeshStandardMaterial({ color: isMe ? 0x10b981 : 0x0d9488, roughness: 0.55 });
       const skinMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.55 });
@@ -604,7 +664,7 @@
         const laneX = -11 + (centeredIdx / Math.max(1, count - 1)) * 22;
         const mesh = createHumanMesh(s.seat === state.mySeat);
         mesh.position.set(laneX, 0, TRACK_START_Z);
-        mesh.rotation.y = Math.PI;
+        if (!mesh.userData.isGlb456) mesh.rotation.y = Math.PI;
         playersGroup.add(mesh);
         return {
           seat: s.seat, name: s.nick, isBot: !!s.isBot,
@@ -779,17 +839,33 @@
           if (p.running) {
             p.progress = Math.min(100, p.progress + dt * 15.5);
             p.animT += dt * 14;
-            const swing = Math.sin(p.animT) * 0.72;
-            ud.legLPivot.rotation.x = swing;
-            ud.legRPivot.rotation.x = -swing;
-            ud.armLPivot.rotation.x = -swing * 0.85;
-            ud.armRPivot.rotation.x = swing * 0.85;
+            const swing = Math.sin(p.animT) * 0.65;
+            if (ud.isGlb456) {
+              if (ud.lThigh) ud.lThigh.rotation.z = ud.baseLThighZ + swing;
+              if (ud.rThigh) ud.rThigh.rotation.z = ud.baseRThighZ - swing;
+              if (ud.lArm) ud.lArm.rotation.z = ud.baseLArmZ - swing * 0.65;
+              if (ud.rArm) ud.rArm.rotation.z = ud.baseRArmZ + swing * 0.65;
+              p.mesh.position.y = Math.abs(Math.sin(p.animT)) * 0.08;
+            } else {
+              ud.legLPivot.rotation.x = swing;
+              ud.legRPivot.rotation.x = -swing;
+              ud.armLPivot.rotation.x = -swing * 0.85;
+              ud.armRPivot.rotation.x = swing * 0.85;
+            }
             p.mesh.position.z = TRACK_START_Z + (p.progress / 100) * (TRACK_END_Z - TRACK_START_Z);
 
             if (p.progress >= 100) {
               p.finished = true; p.running = false;
-              ud.legLPivot.rotation.x = 0; ud.legRPivot.rotation.x = 0;
-              ud.armLPivot.rotation.x = 0; ud.armRPivot.rotation.x = 0;
+              p.mesh.position.y = 0;
+              if (ud.isGlb456) {
+                if (ud.lThigh) ud.lThigh.rotation.z = ud.baseLThighZ;
+                if (ud.rThigh) ud.rThigh.rotation.z = ud.baseRThighZ;
+                if (ud.lArm) ud.lArm.rotation.z = ud.baseLArmZ;
+                if (ud.rArm) ud.rArm.rotation.z = ud.baseRArmZ;
+              } else {
+                ud.legLPivot.rotation.x = 0; ud.legRPivot.rotation.x = 0;
+                ud.armLPivot.rotation.x = 0; ud.armRPivot.rotation.x = 0;
+              }
               if (state.onlineMode) sendWS({ type: 'RL_STATE', progress: 100, alive: true, finished: true });
               checkMatchEnd();
             } else if (state.light === 'RED' && now > state.redGraceUntil) {
@@ -799,11 +875,18 @@
               }
             }
           } else {
-            // Smooth snap to standing idle
-            ud.legLPivot.rotation.x *= 0.7;
-            ud.legRPivot.rotation.x *= 0.7;
-            ud.armLPivot.rotation.x *= 0.7;
-            ud.armRPivot.rotation.x *= 0.7;
+            p.mesh.position.y = 0;
+            if (ud.isGlb456) {
+              if (ud.lThigh) ud.lThigh.rotation.z += (ud.baseLThighZ - ud.lThigh.rotation.z) * 0.3;
+              if (ud.rThigh) ud.rThigh.rotation.z += (ud.baseRThighZ - ud.rThigh.rotation.z) * 0.3;
+              if (ud.lArm) ud.lArm.rotation.z += (ud.baseLArmZ - ud.lArm.rotation.z) * 0.3;
+              if (ud.rArm) ud.rArm.rotation.z += (ud.baseRArmZ - ud.rArm.rotation.z) * 0.3;
+            } else {
+              ud.legLPivot.rotation.x *= 0.7;
+              ud.legRPivot.rotation.x *= 0.7;
+              ud.armLPivot.rotation.x *= 0.7;
+              ud.armRPivot.rotation.x *= 0.7;
+            }
           }
         });
 
@@ -840,13 +923,13 @@
         } else {
           // Extended Third-Person View behind player looking forward toward +Z Doll!
           const targetCamX = me.mesh.position.x * 0.45 + (Math.random() - 0.5) * state.shake;
-          const targetCamY = 3.6 + (Math.random() - 0.5) * state.shake;
-          const targetCamZ = me.mesh.position.z - 7.5;
+          const targetCamY = 3.2 + (Math.random() - 0.5) * state.shake;
+          const targetCamZ = Math.max(-28.6, me.mesh.position.z - 6.2);
           camera.position.lerp(new THREE.Vector3(targetCamX, targetCamY, targetCamZ), 0.14);
           camera.lookAt(me.mesh.position.x * 0.35, 2.0, me.mesh.position.z + 18);
         }
       } else {
-        camera.position.set(0, 4.5, -29);
+        camera.position.set(0, 3.6, -27.5);
         camera.lookAt(0, 2.5, 20);
       }
 
