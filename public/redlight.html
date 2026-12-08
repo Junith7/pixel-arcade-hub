@@ -516,16 +516,22 @@
       const bone = findBoneBySubstr(clone, substr);
       if (!bone) return null;
       const wq = new THREE.Quaternion();
+      const wp = new THREE.Vector3();
       bone.getWorldQuaternion(wq);
-      // Character's left-right pitch axis (1, 0, 0) transformed into bone's local space
-      const pitchAxis = new THREE.Vector3(1, 0, 0).applyQuaternion(wq.clone().invert()).normalize();
-      return { bone, baseQ: bone.quaternion.clone(), pitchAxis };
+      bone.getWorldPosition(wp);
+      const invQ = wq.clone().invert();
+      // Character's pitch axis (1,0,0) and roll axis (0,0,1) in bone local space
+      const pitchAxis = new THREE.Vector3(1, 0, 0).applyQuaternion(invQ).normalize();
+      const rollAxis = new THREE.Vector3(0, 0, 1).applyQuaternion(invQ).normalize();
+      const sideSign = wp.x >= 0 ? -1 : 1; // +X arm rotates -Z to hang down; -X arm rotates +Z to hang down
+      return { bone, baseQ: bone.quaternion.clone(), pitchAxis, rollAxis, sideSign };
     }
 
-    function applyBonePitch(info, angle) {
+    function applyBonePose(info, pitchAngle, rollAngle = 0) {
       if (!info) return;
-      const dq = new THREE.Quaternion().setFromAxisAngle(info.pitchAxis, angle);
-      info.bone.quaternion.copy(info.baseQ).multiply(dq);
+      const qPitch = new THREE.Quaternion().setFromAxisAngle(info.pitchAxis, pitchAngle);
+      const qRoll = new THREE.Quaternion().setFromAxisAngle(info.rollAxis, rollAngle);
+      info.bone.quaternion.copy(info.baseQ).multiply(qRoll).multiply(qPitch);
     }
 
     function clonePlayer456Mesh(isMe) {
@@ -550,6 +556,12 @@
         spine:  setupBone(clone, 'Spine_49'),
         head:   setupBone(clone, 'Head1')
       };
+      // Lower arms from T-pose down to sides & bend elbows naturally
+      const u = clone.userData;
+      if (u.lArm) applyBonePose(u.lArm, 0, u.lArm.sideSign * 1.15);
+      if (u.rArm) applyBonePose(u.rArm, 0, u.rArm.sideSign * 1.15);
+      if (u.lFore) applyBonePose(u.lFore, 0.75, 0);
+      if (u.rFore) applyBonePose(u.rFore, 0.75, 0);
       if (isMe) {
         const ring = new THREE.Mesh(
           new THREE.RingGeometry(0.42, 0.54, 18),
@@ -871,17 +883,17 @@
 
             p.mesh.rotation.z = 0;
             if (ud.isGlb456) {
-              applyBonePitch(ud.lThigh, swing);
-              applyBonePitch(ud.rThigh, -swing);
-              applyBonePitch(ud.lCalf, -lKnee);
-              applyBonePitch(ud.rCalf, -rKnee);
-              applyBonePitch(ud.lClav, -swing * 0.25);
-              applyBonePitch(ud.rClav, swing * 0.25);
-              applyBonePitch(ud.lArm, -swing * 1.2);
-              applyBonePitch(ud.rArm, swing * 1.2);
-              applyBonePitch(ud.lFore, 0.65 + Math.max(0, -Math.sin(p.animT)) * 0.35);
-              applyBonePitch(ud.rFore, 0.65 + Math.max(0, Math.sin(p.animT)) * 0.35);
-              applyBonePitch(ud.spine, 0.08);
+              applyBonePose(ud.lThigh, swing, 0);
+              applyBonePose(ud.rThigh, -swing, 0);
+              applyBonePose(ud.lCalf, -lKnee, 0);
+              applyBonePose(ud.rCalf, -rKnee, 0);
+              if (ud.lClav) applyBonePose(ud.lClav, -swing * 0.18, ud.lClav.sideSign * 0.12);
+              if (ud.rClav) applyBonePose(ud.rClav, swing * 0.18, ud.rClav.sideSign * 0.12);
+              if (ud.lArm) applyBonePose(ud.lArm, -swing * 1.05, ud.lArm.sideSign * 1.15);
+              if (ud.rArm) applyBonePose(ud.rArm, swing * 1.05, ud.rArm.sideSign * 1.15);
+              applyBonePose(ud.lFore, 0.85 + Math.max(0, -Math.sin(p.animT)) * 0.35, 0);
+              applyBonePose(ud.rFore, 0.85 + Math.max(0, Math.sin(p.animT)) * 0.35, 0);
+              applyBonePose(ud.spine, 0.08, 0);
               p.mesh.position.y = Math.abs(Math.sin(p.animT)) * 0.08;
             } else {
               ud.legLPivot.rotation.x = swing;
@@ -909,7 +921,7 @@
             const shiv = Math.sin(now * 0.055 + p.seat * 3.1) * shiverAmp;
             p.mesh.rotation.z = shiv;
             if (ud.isGlb456 && ud.head) {
-              applyBonePitch(ud.head, shiv * 0.8);
+              applyBonePose(ud.head, shiv * 0.8, 0);
             }
           }
         });
