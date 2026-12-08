@@ -8,6 +8,7 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
   <style>
     :root {
       --bg-void: #0d0814;
@@ -306,14 +307,16 @@
     scene.add(sun);
 
     // Track: Z = +28 (Start) -> Z = -28 (Finish Line), Doll at Z = -34
-    const TRACK_START_Z = 28;
-    const TRACK_END_Z = -28;
+    const TRACK_START_Z = -24;
+    const TRACK_END_Z = 19;
+    const fallbackWorldGroup = new THREE.Group();
+    scene.add(fallbackWorldGroup);
     const sand = new THREE.Mesh(
       new THREE.PlaneGeometry(36, 86),
       new THREE.MeshStandardMaterial({ color: 0xd6b07c, roughness: 0.92 })
     );
     sand.rotation.x = -Math.PI / 2; sand.receiveShadow = true;
-    scene.add(sand);
+    fallbackWorldGroup.add(sand);
 
     // Painted Stadium Walls
     const wallMat = new THREE.MeshStandardMaterial({ color: 0x3b2f2f, roughness: 0.8 });
@@ -321,7 +324,7 @@
     const rightWall = new THREE.Mesh(new THREE.BoxGeometry(1.5, 9, 86), wallMat); rightWall.position.set(18, 4.5, 0);
     const backWall = new THREE.Mesh(new THREE.BoxGeometry(38, 12, 1.5), new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.85 }));
     backWall.position.set(0, 6, -42);
-    scene.add(leftWall, rightWall, backWall);
+    leftWall.position.x = -15.5; rightWall.position.x = 15.5; backWall.position.z = 30.5; fallbackWorldGroup.add(leftWall, rightWall, backWall);
 
     // Finish & Start Lines
     const finishLine = new THREE.Mesh(new THREE.BoxGeometry(34, 0.04, 0.7), new THREE.MeshBasicMaterial({ color: 0xdc2626 }));
@@ -330,28 +333,162 @@
     startLine.position.set(0, 0.02, TRACK_START_Z);
     scene.add(finishLine, startLine);
 
-    // Giant 3D Doll at Z = -34
+    // Giant Iconic Tree behind the Doll (Z = -36.8)
+    const treeGroup = new THREE.Group();
+    treeGroup.position.set(0, 0, 25.5);
+    const barkMat = new THREE.MeshStandardMaterial({ color: 0x292524, roughness: 0.95 });
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 2.2, 11.5, 10), barkMat);
+    trunk.position.y = 5.75; trunk.castShadow = true;
+    treeGroup.add(trunk);
+    const branches = [
+      { x: -3.2, y: 11.8, rz: 0.72, len: 7.5, r: 0.45 },
+      { x: 3.3, y: 11.6, rz: -0.75, len: 7.8, r: 0.45 },
+      { x: -5.8, y: 13.8, rz: 1.05, len: 5.5, r: 0.24 },
+      { x: 5.9, y: 13.5, rz: -1.02, len: 5.5, r: 0.24 },
+      { x: -1.2, y: 13.2, rz: 0.28, len: 5.2, r: 0.3 },
+      { x: 1.4, y: 13.0, rz: -0.32, len: 5.0, r: 0.3 }
+    ];
+    branches.forEach(br => {
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(br.r * 0.4, br.r, br.len, 7), barkMat);
+      m.position.set(br.x, br.y, 0); m.rotation.z = br.rz; m.castShadow = true;
+      treeGroup.add(m);
+    });
+    fallbackWorldGroup.add(treeGroup);
+
+    // Exact Young-hee Giant 3D Doll at Z = -34
     const dollGroup = new THREE.Group();
-    dollGroup.position.set(0, 0, -34);
-    const dollDress = new THREE.Mesh(new THREE.ConeGeometry(2.3, 5.4, 14), new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.55 }));
-    dollDress.position.y = 3.2; dollDress.castShadow = true;
-    const dollShirt = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.35, 2.2, 12), new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.5 }));
-    dollShirt.position.y = 6.2; dollShirt.castShadow = true;
+    dollGroup.position.set(0, 0, 22.5); dollGroup.rotation.y = Math.PI;
+    const dollSkin = new THREE.MeshStandardMaterial({ color: 0xf3e0c8, roughness: 0.45 });
+    const sockMat = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.65 });
+    const shoeM = new THREE.MeshStandardMaterial({ color: 0x262121, roughness: 0.5 });
+    const orangeDress = new THREE.MeshStandardMaterial({ color: 0xd96b27, roughness: 0.45 });
+    const yellowShirt = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.5 });
+    const hairMat = new THREE.MeshStandardMaterial({ color: 0x1c1917, roughness: 0.65 });
+    const purpleMat = new THREE.MeshStandardMaterial({ color: 0x9333ea, roughness: 0.4 });
+
+    // Shoes, Knee-High White Socks & Doll Legs
+    [-0.78, 0.78].forEach(lx => {
+      const shoe = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.45, 1.35), shoeM);
+      shoe.position.set(lx, 0.22, 0.2); shoe.castShadow = true;
+      const sock = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.36, 1.9, 10), sockMat);
+      sock.position.set(lx, 1.4, 0); sock.castShadow = true;
+      const knee = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.42, 1.1, 10), dollSkin);
+      knee.position.set(lx, 2.85, 0); knee.castShadow = true;
+      dollGroup.add(shoe, sock, knee);
+    });
+
+    // Orange Pleated Dress + Straps + Yellow Collar Shirt
+    const skirt = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 2.05, 3.2, 16), orangeDress);
+    skirt.position.y = 4.6; skirt.castShadow = true;
+    const bib = new THREE.Mesh(new THREE.BoxGeometry(1.75, 1.35, 1.25), orangeDress);
+    bib.position.y = 6.5; bib.castShadow = true;
+    const shirtTorso = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.25, 1.8, 12), yellowShirt);
+    shirtTorso.position.y = 6.75; shirtTorso.castShadow = true;
+    const collar = new THREE.Mesh(new THREE.TorusGeometry(0.68, 0.16, 8, 16), yellowShirt);
+    collar.rotation.x = Math.PI / 2; collar.position.y = 7.62;
+    dollGroup.add(skirt, bib, shirtTorso, collar);
+
+    // Puffed Yellow Sleeves + Ball-Jointed Doll Arms & Open Hands
+    [-1, 1].forEach(side => {
+      const armGrp = new THREE.Group();
+      armGrp.position.set(side * 1.45, 7.25, 0);
+      armGrp.rotation.z = side * 0.26;
+      const sleeve = new THREE.Mesh(new THREE.SphereGeometry(0.68, 10, 10), yellowShirt);
+      const upperArm = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.28, 1.45, 10), dollSkin);
+      upperArm.position.y = -0.95;
+      const elbow = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 8), new THREE.MeshStandardMaterial({ color: 0x9ca3af, roughness: 0.6 }));
+      elbow.position.y = -1.72;
+      const foreArm = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.22, 1.45, 10), dollSkin);
+      foreArm.position.y = -2.5;
+      const hand = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.65, 0.2), dollSkin);
+      hand.position.y = -3.45;
+      armGrp.add(sleeve, upperArm, elbow, foreArm, hand);
+      dollGroup.add(armGrp);
+    });
+
+    // Articulated Head Group (Rotates 180 deg on Red Light!)
     const dollHeadGroup = new THREE.Group();
-    dollHeadGroup.position.y = 8.4;
-    const dollHead = new THREE.Mesh(new THREE.SphereGeometry(1.35, 16, 16), new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.5 }));
-    dollHead.castShadow = true;
-    const hairMat = new THREE.MeshStandardMaterial({ color: 0x1e1b2e, roughness: 0.7 });
-    const hairBack = new THREE.Mesh(new THREE.SphereGeometry(1.4, 14, 14, 0, Math.PI * 2, 0, Math.PI * 0.58), hairMat);
-    hairBack.rotation.x = -0.3;
-    const pigL = new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 10), hairMat); pigL.position.set(-1.55, 0.1, -0.2);
-    const pigR = new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 10), hairMat); pigR.position.set(1.55, 0.1, -0.2);
+    dollHeadGroup.position.y = 8.9;
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.48, 0.7, 10), dollSkin);
+    neck.position.y = -0.95;
+    const dollHead = new THREE.Mesh(new THREE.SphereGeometry(1.32, 18, 18), dollSkin);
+    dollHead.scale.set(0.98, 1.08, 0.95); dollHead.castShadow = true;
+
+    // Hair Dome + Straight Bangs + Purple Clip + Twin Low Pigtails
+    const hairDome = new THREE.Mesh(new THREE.SphereGeometry(1.36, 16, 16, 0, Math.PI * 2, 0, Math.PI * 0.56), hairMat);
+    hairDome.rotation.x = -0.22;
+    const bangs = new THREE.Mesh(new THREE.BoxGeometry(1.9, 0.55, 0.55), hairMat);
+    bangs.position.set(0, 0.88, 1.02);
+    const clip = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.16, 0.14), purpleMat);
+    clip.position.set(0.65, 0.85, 1.3);
+    [-1, 1].forEach(side => {
+      const tie = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.08, 6, 10), purpleMat);
+      tie.position.set(side * 1.28, -0.45, -0.25);
+      const pig = new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 10), hairMat);
+      pig.scale.set(1, 1.25, 0.9);
+      pig.position.set(side * 1.52, -0.75, -0.3);
+      dollHeadGroup.add(tie, pig);
+    });
+
+    // Rosy Cheeks, Red Lips & Eyes
+    const cheekMat = new THREE.MeshBasicMaterial({ color: 0xf4a29e });
+    const cL = new THREE.Mesh(new THREE.CircleGeometry(0.24, 10), cheekMat); cL.position.set(-0.68, -0.18, 1.12); cL.rotation.y = -0.4;
+    const cR = new THREE.Mesh(new THREE.CircleGeometry(0.24, 10), cheekMat); cR.position.set(0.68, -0.18, 1.12); cR.rotation.y = 0.4;
+    const lips = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, 0.12), new THREE.MeshBasicMaterial({ color: 0xc23b3b }));
+    lips.position.set(0, -0.58, 1.2);
     const eyeMat = new THREE.MeshBasicMaterial({ color: 0x111827 });
-    const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 8), eyeMat); eyeL.position.set(-0.48, 0.15, 1.22);
-    const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 8), eyeMat); eyeR.position.set(0.48, 0.15, 1.22);
-    dollHeadGroup.add(dollHead, hairBack, pigL, pigR, eyeL, eyeR);
-    dollGroup.add(dollDress, dollShirt, dollHeadGroup);
-    scene.add(dollGroup);
+    const eyeWhiteMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    [-0.45, 0.45].forEach(ex => {
+      const ew = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.2, 0.1), eyeWhiteMat);
+      ew.position.set(ex, 0.16, 1.2);
+      dollHeadGroup.add(ew);
+    });
+    const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), eyeMat); eyeL.position.set(-0.45, 0.16, 1.24);
+    const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), eyeMat); eyeR.position.set(0.45, 0.16, 1.24);
+    dollHeadGroup.add(neck, dollHead, hairDome, bangs, clip, cL, cR, lips, eyeL, eyeR);
+    dollGroup.add(dollHeadGroup);
+    fallbackWorldGroup.add(dollGroup);
+
+    // Two Masked Pink Guards (Circle Masks) Flanking the Doll!
+    function createGuard(gx) {
+      const g = new THREE.Group();
+      g.position.set(gx, 0, 22); g.rotation.y = Math.PI;
+      const pinkSuit = new THREE.MeshStandardMaterial({ color: 0xd92659, roughness: 0.6 });
+      const blackMat = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.7 });
+      const legs = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.7, 0.5), pinkSuit); legs.position.y = 0.85;
+      const body = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.6, 0.6), pinkSuit); body.position.y = 2.4;
+      const belt = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.18, 0.64), blackMat); belt.position.y = 1.75;
+      const mask = new THREE.Mesh(new THREE.SphereGeometry(0.44, 12, 12), blackMat); mask.position.y = 3.6;
+      const hood = new THREE.Mesh(new THREE.SphereGeometry(0.48, 12, 12, 0, Math.PI * 2, 0, Math.PI * 0.6), pinkSuit);
+      hood.position.set(0, 3.65, -0.05); hood.rotation.x = -0.35;
+      const circle = new THREE.Mesh(new THREE.TorusGeometry(0.2, 0.035, 6, 16), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+      circle.position.set(0, 3.62, 0.42);
+      g.add(legs, body, belt, mask, hood, circle);
+      return g;
+    }
+    fallbackWorldGroup.add(createGuard(-6.2), createGuard(6.2));
+
+
+    // Load Real Uploaded 3D Squid Game World (.glb)
+    let glbDollHead = null;
+    let glbHeadBaseRotY = 0;
+    if (THREE.GLTFLoader && window.location.protocol !== 'about:' && !window.location.host.includes('googleusercontent')) {
+      const loader = new THREE.GLTFLoader();
+      loader.load('/models/squid_world.glb', (gltf) => {
+        gltf.scene.traverse((obj) => {
+          if (obj.isMesh) { obj.castShadow = true; obj.receiveShadow = true; }
+        });
+        scene.add(gltf.scene);
+        fallbackWorldGroup.visible = false;
+        const head = gltf.scene.getObjectByName('DollHead_36');
+        if (head) {
+          glbDollHead = head;
+          glbHeadBaseRotY = head.rotation.y;
+        }
+      }, undefined, () => {
+        fallbackWorldGroup.visible = true;
+      });
+    }
 
     const playersGroup = new THREE.Group();
     const fxGroup = new THREE.Group();
@@ -467,6 +604,7 @@
         const laneX = -11 + (centeredIdx / Math.max(1, count - 1)) * 22;
         const mesh = createHumanMesh(s.seat === state.mySeat);
         mesh.position.set(laneX, 0, TRACK_START_Z);
+        mesh.rotation.y = Math.PI;
         playersGroup.add(mesh);
         return {
           seat: s.seat, name: s.nick, isBot: !!s.isBot,
@@ -501,8 +639,10 @@
       p.mesh.position.y = 0.25;
 
       // 3D Red Laser Beams from Doll's eyes
-      const startL = new THREE.Vector3(-0.5, 8.5, -33);
-      const startR = new THREE.Vector3(0.5, 8.5, -33);
+      const eyeY = glbDollHead ? 4.15 : 8.5;
+      const eyeZ = glbDollHead ? 22.2 : 22.0;
+      const startL = new THREE.Vector3(-0.35, eyeY, eyeZ);
+      const startR = new THREE.Vector3(0.35, eyeY, eyeZ);
       const end = new THREE.Vector3(p.mesh.position.x, 1.2, p.mesh.position.z);
       [startL, startR].forEach(st => {
         const geo = new THREE.BufferGeometry().setFromPoints([st, end]);
@@ -609,9 +749,13 @@
         state.timeLeft -= dt;
         if (state.timeLeft <= 0) { state.timeLeft = 0; checkMatchEnd(); }
 
-        // Smoothly rotate Doll's Head ONLY (PI = away on Green, 0 = facing players on Red)
+        // Smoothly rotate Doll's Head ONLY (away on Green, facing players on Red)
         const targetRot = state.light === 'RED' ? 0 : Math.PI;
         dollHeadGroup.rotation.y += (targetRot - dollHeadGroup.rotation.y) * 0.25;
+        if (glbDollHead) {
+          const glbTarget = glbHeadBaseRotY + (state.light === 'RED' ? 0 : Math.PI);
+          glbDollHead.rotation.y += (glbTarget - glbDollHead.rotation.y) * 0.25;
+        }
 
         // Completely Random Light Switching
         if ((!state.onlineMode || net.isHost) && now >= state.nextLightAt) {
@@ -640,7 +784,7 @@
             ud.legRPivot.rotation.x = -swing;
             ud.armLPivot.rotation.x = -swing * 0.85;
             ud.armRPivot.rotation.x = swing * 0.85;
-            p.mesh.position.z = TRACK_START_Z - (p.progress / 100) * (TRACK_START_Z - TRACK_END_Z);
+            p.mesh.position.z = TRACK_START_Z + (p.progress / 100) * (TRACK_END_Z - TRACK_START_Z);
 
             if (p.progress >= 100) {
               p.finished = true; p.running = false;
@@ -691,19 +835,19 @@
       if (me) {
         if (me.finished) {
           // Spectate from behind the finish line looking back at remaining players coming!
-          camera.position.lerp(new THREE.Vector3(0, 7.5, -34.5), 0.08);
-          camera.lookAt(0, 1.5, 5);
+          camera.position.lerp(new THREE.Vector3(0, 6.2, 23.5), 0.08);
+          camera.lookAt(0, 1.5, -6);
         } else {
-          // Extended Third-Person View further back so all side players are visible!
+          // Extended Third-Person View behind player looking forward toward +Z Doll!
           const targetCamX = me.mesh.position.x * 0.45 + (Math.random() - 0.5) * state.shake;
-          const targetCamY = 4.4 + (Math.random() - 0.5) * state.shake;
-          const targetCamZ = me.mesh.position.z + 9.4;
+          const targetCamY = 3.6 + (Math.random() - 0.5) * state.shake;
+          const targetCamZ = me.mesh.position.z - 7.5;
           camera.position.lerp(new THREE.Vector3(targetCamX, targetCamY, targetCamZ), 0.14);
-          camera.lookAt(me.mesh.position.x * 0.35, 2.0, me.mesh.position.z - 18);
+          camera.lookAt(me.mesh.position.x * 0.35, 2.0, me.mesh.position.z + 18);
         }
       } else {
-        camera.position.set(0, 6, 36);
-        camera.lookAt(0, 3, -20);
+        camera.position.set(0, 4.5, -29);
+        camera.lookAt(0, 2.5, 20);
       }
 
       renderer.render(scene, camera);
@@ -786,7 +930,7 @@
             const p = state.players[msg.seat];
             if (p && msg.seat !== state.mySeat) {
               p.progress = msg.progress; p.running = !!msg.running;
-              p.mesh.position.z = TRACK_START_Z - (p.progress / 100) * (TRACK_START_Z - TRACK_END_Z);
+              p.mesh.position.z = TRACK_START_Z + (p.progress / 100) * (TRACK_END_Z - TRACK_START_Z);
               if (msg.finished) p.finished = true;
             }
           }

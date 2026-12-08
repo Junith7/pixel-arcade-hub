@@ -334,6 +334,15 @@ const ROUTES = {
 
 const server = http.createServer((req, res) => {
   const cleanUrl = (req.url || '/').split('?')[0];
+  if (cleanUrl.startsWith('/models/') && cleanUrl.endsWith('.glb') && !cleanUrl.includes('..')) {
+    const modelPath = path.join(PUBLIC_DIR, cleanUrl.slice(1));
+    fs.readFile(modelPath, (err, data) => {
+      if (err) { res.writeHead(404); res.end('Model not found'); return; }
+      res.writeHead(200, { 'Content-Type': 'model/gltf-binary', 'Cache-Control': 'public, max-age=86400' });
+      res.end(data);
+    });
+    return;
+  }
   const file = ROUTES[cleanUrl];
   if (!file) { res.writeHead(404); res.end('Not found'); return; }
   fs.readFile(path.join(PUBLIC_DIR, file), (err, data) => {
