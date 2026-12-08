@@ -156,6 +156,61 @@
       background: rgba(8, 6, 18, 0.85); border: 2px solid rgba(255,255,255,0.14);
       min-height: 36px; text-align: center;
     }
+
+    /* Owner of the Game Button & Floating Roses/Teddy Modal */
+    .owner-btn-wrap {
+      max-width: 420px; margin: 14px auto 4px auto; text-align: center;
+    }
+    .owner-btn {
+      width: 100%; padding: 13px 14px;
+      font-family: 'Press Start 2P', monospace; font-size: 10px;
+      background: linear-gradient(135deg, #be185d, #7e22ce);
+      color: #fff1f2; border: 2px solid #fda4af;
+      box-shadow: 0 4px 0 #4c0519, 0 0 18px rgba(244, 114, 182, 0.45);
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px;
+    }
+    .owner-modal {
+      position: fixed; inset: 0; z-index: 80;
+      background: rgba(10, 4, 20, 0.88); backdrop-filter: blur(12px);
+      display: none; align-items: center; justify-content: center; padding: 16px;
+      overflow: hidden;
+    }
+    .owner-modal.open { display: flex; }
+    .owner-float-layer {
+      position: absolute; inset: 0; pointer-events: none; overflow: hidden; z-index: 1;
+    }
+    .float-item {
+      position: absolute; bottom: -50px;
+      animation: floatUpSway linear infinite;
+      filter: drop-shadow(0 0 10px rgba(244, 114, 182, 0.55));
+    }
+    @keyframes floatUpSway {
+      0% { transform: translateY(0) translateX(0) rotate(-10deg) scale(0.85); opacity: 0; }
+      12% { opacity: 0.95; }
+      50% { transform: translateY(-52vh) translateX(18px) rotate(12deg) scale(1.08); opacity: 0.95; }
+      100% { transform: translateY(-112vh) translateX(-16px) rotate(-12deg) scale(0.95); opacity: 0; }
+    }
+    .owner-card {
+      position: relative; z-index: 2; width: 100%; max-width: 420px;
+      padding: 28px 20px; text-align: center;
+      background: linear-gradient(160deg, rgba(44, 16, 56, 0.92), rgba(18, 10, 34, 0.95));
+      border: 3px solid #f472b6;
+      box-shadow: 0 0 36px rgba(244, 114, 182, 0.45), 0 18px 48px rgba(0,0,0,0.9);
+    }
+    .owner-type-text {
+      font-family: 'Press Start 2P', monospace;
+      font-size: clamp(12px, 3.3vw, 16px);
+      line-height: 1.7;
+      color: #ffea8a;
+      text-shadow: 0 0 12px rgba(255, 208, 54, 0.7), 0 0 22px rgba(244, 114, 182, 0.65);
+      min-height: 54px;
+      margin: 14px 0 20px 0;
+    }
+    .type-cursor {
+      display: inline-block; width: 10px; color: #f472b6;
+      animation: blinkCur 0.65s steps(2) infinite;
+    }
+    @keyframes blinkCur { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
   </style>
 </head>
 <body>
@@ -243,9 +298,9 @@
           <div class="tile-icon">🚦</div>
           <div class="tile-title">RED LIGHT 3D</div>
         </a>
-        <a class="game-tile" href="/draw" data-name="draw and guess tanglish skribbl 10p">
+        <a class="game-tile" href="/draw" data-name="draw and guess tanglish english skribbl 10p">
           <div class="tile-icon">🎨</div>
-          <div class="tile-title">TANGLISH DRAW</div>
+          <div class="tile-title">DRAW &amp; GUESS</div>
         </a>
       </div>
 
@@ -269,6 +324,19 @@
         </div>
         <div class="join-status" id="joinStatus">Enter your Name &amp; 4-letter Room Code to Join or Spectate!</div>
       </div>
+      <div class="owner-btn-wrap">
+        <button class="owner-btn" id="btnOwnerModal">👑 OWNER OF THE GAME</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Owner of the Game Modal -->
+  <div class="owner-modal" id="ownerModal">
+    <div class="owner-float-layer" id="ownerFloatLayer"></div>
+    <div class="owner-card">
+      <div style="font-size:40px; margin-bottom:6px;">🌹🧸👑</div>
+      <div class="owner-type-text"><span id="ownerTyped"></span><span class="type-cursor">|</span></div>
+      <button class="px-btn gold" id="btnCloseOwner" style="width:100%;">CLOSE</button>
     </div>
   </div>
 
@@ -379,6 +447,54 @@
           document.body.appendChild(sp);
           setTimeout(() => sp.remove(), 500);
         }
+      });
+
+      // Owner of the Game Modal: Typewriter + Floating Roses & Teddy Bears
+      const ownerModal = document.getElementById('ownerModal');
+      const ownerTyped = document.getElementById('ownerTyped');
+      const floatLayer = document.getElementById('ownerFloatLayer');
+      let typeTimer = null;
+      let floatTimer = null;
+
+      function spawnFloatItem() {
+        if (!ownerModal.classList.contains('open')) return;
+        const icons = ['🌹', '🧸', '🌹', '🧸', '🌷', '💐'];
+        const el = document.createElement('div');
+        el.className = 'float-item';
+        el.textContent = icons[Math.floor(Math.random() * icons.length)];
+        el.style.left = (4 + Math.random() * 90) + '%';
+        el.style.fontSize = (22 + Math.random() * 20) + 'px';
+        const dur = 4.2 + Math.random() * 3.0;
+        el.style.animationDuration = dur + 's';
+        floatLayer.appendChild(el);
+        setTimeout(() => el.remove(), dur * 1000 + 200);
+      }
+
+      document.getElementById('btnOwnerModal').addEventListener('click', () => {
+        ownerModal.classList.add('open');
+        ownerTyped.textContent = '';
+        floatLayer.innerHTML = '';
+        clearInterval(typeTimer);
+        clearInterval(floatTimer);
+
+        // Initial burst of floating roses & teddy bears
+        for (let i = 0; i < 12; i++) setTimeout(spawnFloatItem, i * 160);
+        floatTimer = setInterval(spawnFloatItem, 420);
+
+        const fullText = 'Owner name : JD MALAR';
+        let idx = 0;
+        typeTimer = setInterval(() => {
+          idx++;
+          ownerTyped.textContent = fullText.slice(0, idx);
+          if (idx >= fullText.length) clearInterval(typeTimer);
+        }, 95);
+      });
+
+      document.getElementById('btnCloseOwner').addEventListener('click', () => {
+        ownerModal.classList.remove('open');
+        clearInterval(typeTimer);
+        clearInterval(floatTimer);
+        floatLayer.innerHTML = '';
       });
     })();
   </script>

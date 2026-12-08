@@ -183,6 +183,8 @@
     .px-input { width: 100%; padding: 7px 9px; background: rgba(8,6,18,0.9); border: 2px solid rgba(255,255,255,0.22); color: #fff; font-family: 'Silkscreen', monospace; font-size: 12px; outline: none; user-select: text; }
     .online-status { padding: 8px; background: rgba(8,6,18,0.8); border: 2px solid rgba(255,255,255,0.15); font-size: 11px; color: #a5f3fc; margin-top: 8px; min-height: 32px; }
     .setup-row { display: flex; align-items: center; justify-content: space-between; padding: 6px 9px; background: rgba(38,29,64,0.7); border: 2px solid rgba(255,255,255,0.14); font-size: 11px; margin-top: 5px; }
+    .mode-pill { font-family: 'Silkscreen', monospace; font-size: 11px; font-weight: 700; padding: 7px 10px; background: #100c22; color: var(--text-dim); border: 2px solid rgba(255,255,255,0.2); cursor: pointer; }
+    .mode-pill.selected { background: #ffea8a; color: #211000; border-color: #fff; }
     .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
 
     /* Spectator Badge, Eye Button & Neon Click Sparks */
@@ -245,7 +247,7 @@
       </div>
 
       <div class="word-pick-box" id="wordPickBox">
-        <div style="font-family:'Press Start 2P',monospace; font-size:11px; color:#ffea8a;">PICK A TANGLISH WORD TO DRAW!</div>
+        <div style="font-family:'Press Start 2P',monospace; font-size:11px; color:#ffea8a;">PICK A WORD TO DRAW!</div>
         <div id="wordChoices" style="display:flex; flex-direction:column; gap:8px; width:min(80%, 260px);"></div>
       </div>
     </div>
@@ -253,7 +255,7 @@
     <div class="guess-dock">
       <div class="chat-log glass-panel" id="chatLog"></div>
       <div class="guess-row" id="guessRow">
-        <input class="guess-inp" id="inpGuess" placeholder="Type Tanglish guess (e.g. idli, naai)..." autocomplete="off" />
+        <input class="guess-inp" id="inpGuess" placeholder="Type your guess..." autocomplete="off" />
         <button class="px-btn gold" id="btnSendGuess">SEND ▶</button>
       </div>
     </div>
@@ -318,6 +320,7 @@
         <button class="px-btn cyan" id="btnJoinRoom">JOIN</button>
         <button class="px-btn gold" id="btnCreateRoom">CREATE</button>
       </div>
+      <div class="px-field" style="margin-top:6px;"><label>WORD LANGUAGE</label><div class="mode-pills" id="onlineLangPills" style="display:flex;gap:6px;"><button class="mode-pill selected" data-lang="tanglish">🗣️ TANGLISH</button><button class="mode-pill" data-lang="english">🔤 ENGLISH</button></div></div>
       <div class="px-field" id="roundsField" style="margin-top:8px;">
         <label for="selRounds">ROUNDS (3 TO 10)</label>
         <select class="px-input" id="selRounds">
@@ -412,6 +415,148 @@
       'dhayam', 'pattam', 'oonjal', 'sarakku', 'mayilpeeli', 'kovilmani', 'kummi', 'kolattam', 'karagattam', 'silambam',
       'jallikattu', 'rekla', 'pongal paanai', 'karumbu kattu', 'deepam', 'akal', 'vanavedikkai', 'mathappu', 'chakram', 'kambi mathappu',
       'atom bomb', 'saravedi', 'laddu koodai', 'theertham', 'prasadham', 'kalasam', 'kodi maram', 'ratham'
+    ];
+
+    const ENGLISH_WORDS = [
+      'apple', 'banana', 'orange', 'grape', 'mango', 'pineapple', 'watermelon', 'strawberry', 'cherry', 'peach', 'pear', 'plum',
+      'kiwi', 'lemon', 'lime', 'coconut', 'avocado', 'blueberry', 'raspberry', 'blackberry', 'melon', 'papaya', 'guava', 'fig',
+      'pomegranate', 'apricot', 'nectarine', 'carrot', 'potato', 'tomato', 'onion', 'garlic', 'pepper', 'cucumber', 'lettuce', 'cabbage',
+      'broccoli', 'cauliflower', 'spinach', 'corn', 'pea', 'bean', 'mushroom', 'pumpkin', 'eggplant', 'radish', 'beet', 'celery',
+      'asparagus', 'zucchini', 'olive', 'pickle', 'chili', 'ginger', 'bread', 'toast', 'bagel', 'croissant', 'muffin', 'donut',
+      'pancake', 'waffle', 'cereal', 'oatmeal', 'rice', 'pasta', 'spaghetti', 'noodle', 'pizza', 'burger', 'sandwich', 'hotdog',
+      'taco', 'burrito', 'sushi', 'steak', 'chicken', 'bacon', 'sausage', 'ham', 'egg', 'cheese', 'butter', 'milk',
+      'yogurt', 'cream', 'soup', 'salad', 'stew', 'curry', 'pie', 'cake', 'cookie', 'brownie', 'cupcake', 'icecream',
+      'popsicle', 'candy', 'chocolate', 'lollipop', 'marshmallow', 'popcorn', 'pretzel', 'chips', 'cracker', 'honey', 'jam', 'syrup',
+      'ketchup', 'mustard', 'mayo', 'coffee', 'tea', 'juice', 'soda', 'lemonade', 'milkshake', 'smoothie', 'water', 'wine',
+      'beer', 'cocktail', 'dog', 'cat', 'puppy', 'kitten', 'cow', 'calf', 'bull', 'pig', 'sheep', 'lamb',
+      'goat', 'horse', 'pony', 'donkey', 'mule', 'deer', 'moose', 'elk', 'bear', 'panda', 'koala', 'lion',
+      'tiger', 'leopard', 'cheetah', 'jaguar', 'panther', 'wolf', 'fox', 'hyena', 'monkey', 'ape', 'gorilla', 'chimp',
+      'elephant', 'rhino', 'hippo', 'giraffe', 'zebra', 'camel', 'kangaroo', 'sloth', 'otter', 'beaver', 'badger', 'skunk',
+      'raccoon', 'squirrel', 'rabbit', 'hare', 'mouse', 'rat', 'hamster', 'guinea', 'hedgehog', 'bat', 'mole', 'owl',
+      'eagle', 'hawk', 'falcon', 'crow', 'raven', 'pigeon', 'dove', 'sparrow', 'robin', 'swan', 'duck', 'goose',
+      'turkey', 'peacock', 'parrot', 'flamingo', 'penguin', 'ostrich', 'stork', 'crane', 'pelican', 'shark', 'whale', 'dolphin',
+      'seal', 'walrus', 'octopus', 'squid', 'crab', 'lobster', 'shrimp', 'jellyfish', 'starfish', 'seahorse', 'turtle', 'frog',
+      'toad', 'lizard', 'gecko', 'iguana', 'chameleon', 'snake', 'cobra', 'python', 'viper', 'crocodile', 'alligator', 'dinosaur',
+      'dragon', 'fish', 'goldfish', 'salmon', 'tuna', 'eel', 'stingray', 'bee', 'wasp', 'ant', 'fly', 'mosquito',
+      'butterfly', 'moth', 'ladybug', 'beetle', 'spider', 'worm', 'snail', 'slug', 'caterpillar', 'dragonfly', 'grasshopper', 'cricket',
+      'cockroach', 'scorpion', 'flea', 'tick', 'car', 'truck', 'bus', 'van', 'jeep', 'taxi', 'ambulance', 'police',
+      'firetruck', 'tractor', 'motorcycle', 'scooter', 'bicycle', 'tricycle', 'train', 'subway', 'tram', 'trolley', 'plane', 'airplane',
+      'jet', 'helicopter', 'rocket', 'spaceship', 'satellite', 'ufo', 'boat', 'ship', 'yacht', 'sailboat', 'canoe', 'kayak',
+      'raft', 'submarine', 'ferry', 'tanker', 'tugboat', 'bulldozer', 'forklift', 'excavator', 'house', 'home', 'cabin', 'cottage',
+      'hut', 'tent', 'igloo', 'castle', 'palace', 'tower', 'lighthouse', 'barn', 'windmill', 'farm', 'factory', 'school',
+      'hospital', 'church', 'temple', 'mosque', 'bank', 'hotel', 'restaurant', 'cafe', 'bakery', 'market', 'mall', 'store',
+      'shop', 'library', 'museum', 'theater', 'cinema', 'stadium', 'gym', 'park', 'zoo', 'circus', 'beach', 'island',
+      'desert', 'jungle', 'forest', 'mountain', 'volcano', 'hill', 'valley', 'canyon', 'cave', 'cliff', 'waterfall', 'river',
+      'lake', 'pond', 'ocean', 'sea', 'wave', 'reef', 'glacier', 'iceberg', 'bridge', 'tunnel', 'road', 'street',
+      'highway', 'sidewalk', 'crosswalk', 'alley', 'corner', 'fence', 'gate', 'wall', 'roof', 'chimney', 'window', 'door',
+      'stairs', 'ladder', 'elevator', 'escalator', 'balcony', 'porch', 'garage', 'driveway', 'yard', 'garden', 'lawn', 'patio',
+      'pool', 'fountain', 'bed', 'pillow', 'blanket', 'sheet', 'mattress', 'bunk', 'crib', 'cradle', 'sofa', 'couch',
+      'chair', 'armchair', 'stool', 'bench', 'recliner', 'table', 'desk', 'dresser', 'cabinet', 'shelf', 'bookcase', 'closet',
+      'wardrobe', 'mirror', 'lamp', 'lantern', 'candle', 'chandelier', 'fan', 'heater', 'stove', 'oven', 'fridge', 'freezer',
+      'microwave', 'toaster', 'blender', 'kettle', 'sink', 'faucet', 'tub', 'shower', 'toilet', 'soap', 'towel', 'sponge',
+      'mop', 'broom', 'dustpan', 'vacuum', 'bucket', 'trash', 'bin', 'hanger', 'iron', 'board', 'clock', 'alarm',
+      'watch', 'calendar', 'phone', 'smartphone', 'tablet', 'laptop', 'computer', 'keyboard', 'monitor', 'printer', 'camera', 'tripod',
+      'speaker', 'headphone', 'radio', 'television', 'remote', 'battery', 'charger', 'cable', 'plug', 'socket', 'bulb', 'flashlight',
+      'laser', 'magnet', 'compass', 'map', 'globe', 'telescope', 'microscope', 'binoculars', 'magnifying', 'glass', 'lens', 'prism',
+      'book', 'notebook', 'diary', 'journal', 'magazine', 'newspaper', 'letter', 'envelope', 'stamp', 'postcard', 'card', 'ticket',
+      'passport', 'pen', 'pencil', 'marker', 'crayon', 'chalk', 'eraser', 'ruler', 'scissors', 'glue', 'tape', 'stapler',
+      'clip', 'pin', 'needle', 'thread', 'yarn', 'button', 'zipper', 'pocket', 'wallet', 'purse', 'backpack', 'suitcase',
+      'briefcase', 'luggage', 'umbrella', 'raincoat', 'coat', 'jacket', 'shirt', 'tshirt', 'sweater', 'hoodie', 'vest', 'dress',
+      'skirt', 'pants', 'jeans', 'shorts', 'socks', 'shoes', 'boots', 'sneakers', 'sandals', 'heels', 'slippers', 'hat',
+      'cap', 'helmet', 'crown', 'tiara', 'scarf', 'gloves', 'mittens', 'belt', 'tie', 'bowtie', 'glasses', 'sunglasses',
+      'mask', 'ring', 'necklace', 'bracelet', 'earring', 'broach', 'hairclip', 'comb', 'brush', 'razor', 'toothbrush', 'toothpaste',
+      'perfume', 'lipstick', 'nailpolish', 'makeup', 'powder', 'lotion', 'sunscreen', 'bandage', 'bandaid', 'pill', 'medicine', 'syringe',
+      'thermometer', 'stethoscope', 'wheelchair', 'crutch', 'cast', 'xray', 'sun', 'moon', 'star', 'planet', 'comet', 'meteor',
+      'asteroid', 'galaxy', 'cloud', 'rain', 'snow', 'hail', 'sleet', 'wind', 'storm', 'thunder', 'lightning', 'tornado',
+      'hurricane', 'rainbow', 'fog', 'mist', 'frost', 'ice', 'icicle', 'dew', 'puddle', 'mud', 'sand', 'rock',
+      'stone', 'pebble', 'boulder', 'crystal', 'diamond', 'ruby', 'emerald', 'sapphire', 'pearl', 'gold', 'silver', 'bronze',
+      'copper', 'steel', 'wood', 'log', 'branch', 'leaf', 'twig', 'bark', 'root', 'seed', 'sprout', 'flower',
+      'rose', 'tulip', 'daisy', 'sunflower', 'lily', 'orchid', 'lotus', 'cactus', 'fern', 'moss', 'grass', 'hay',
+      'straw', 'wheat', 'bamboo', 'palm', 'pine', 'oak', 'maple', 'willow', 'football', 'soccer', 'basketball', 'baseball',
+      'tennis', 'golf', 'hockey', 'rugby', 'volleyball', 'bowling', 'boxing', 'karate', 'swimming', 'diving', 'surfing', 'skiing',
+      'skating', 'snowboarding', 'cycling', 'running', 'jogging', 'jumping', 'climbing', 'hiking', 'camping', 'fishing', 'hunting', 'archery',
+      'fencing', 'wrestling', 'gymnastics', 'yoga', 'ballet', 'dance', 'music', 'song', 'guitar', 'piano', 'violin', 'cello',
+      'harp', 'flute', 'trumpet', 'saxophone', 'trombone', 'drum', 'tambourine', 'xylophone', 'accordion', 'banjo', 'microphone', 'headphones',
+      'stage', 'curtain', 'spotlight', 'trophy', 'medal', 'ribbon', 'award', 'prize', 'certificate', 'king', 'queen', 'prince',
+      'princess', 'knight', 'wizard', 'witch', 'fairy', 'elf', 'dwarf', 'giant', 'pirate', 'ninja', 'samurai', 'cowboy',
+      'astronaut', 'pilot', 'captain', 'sailor', 'soldier', 'guard', 'spy', 'detective', 'thief', 'robber', 'judge', 'lawyer',
+      'doctor', 'nurse', 'dentist', 'surgeon', 'chef', 'baker', 'butcher', 'farmer', 'gardener', 'teacher', 'student', 'artist',
+      'painter', 'sculptor', 'singer', 'dancer', 'actor', 'clown', 'magician', 'acrobat', 'juggler', 'barber', 'tailor', 'carpenter',
+      'plumber', 'mechanic', 'electrician', 'firefighter', 'postman', 'driver', 'waiter', 'waitress', 'cashier', 'clerk', 'banker', 'boss',
+      'baby', 'child', 'toddler', 'teenager', 'twin', 'grandpa', 'grandma', 'mom', 'dad', 'brother', 'sister', 'uncle',
+      'aunt', 'cousin', 'friend', 'neighbor', 'ghost', 'zombie', 'vampire', 'werewolf', 'mummy', 'skeleton', 'skull', 'monster',
+      'alien', 'demon', 'angel', 'devil', 'cupid', 'santa', 'snowman', 'reindeer', 'sleigh', 'scarecrow', 'cauldron', 'broomstick',
+      'potion', 'spell', 'wand', 'sword', 'shield', 'spear', 'bow', 'arrow', 'axe', 'hammer', 'wrench', 'screwdriver',
+      'pliers', 'saw', 'drill', 'nail', 'screw', 'bolt', 'nut', 'gear', 'spring', 'chain', 'rope', 'knot',
+      'hook', 'anchor', 'rudder', 'sail', 'oar', 'paddle', 'net', 'trap', 'cage', 'leash', 'collar', 'saddle',
+      'horseshoe', 'whip', 'lasso', 'smile', 'frown', 'wink', 'laugh', 'cry', 'tear', 'sweat', 'blush', 'kiss',
+      'hug', 'clap', 'point', 'salute', 'kneel', 'jump', 'hop', 'skip', 'crawl', 'climb', 'swim', 'dive',
+      'float', 'glide', 'fall', 'trip', 'slip', 'sleep', 'snore', 'dream', 'yawn', 'stretch', 'cough', 'sneeze',
+      'hiccup', 'shiver', 'bleed', 'bruise', 'scar', 'circle', 'square', 'triangle', 'rectangle', 'oval', 'heart', 'cross',
+      'spiral', 'cube', 'sphere', 'cone', 'cylinder', 'pyramid', 'line', 'dot', 'stripe', 'polka', 'zigzag', 'grid',
+      'checkerboard', 'swirl', 'red', 'blue', 'green', 'yellow', 'purple', 'pink', 'brown', 'black', 'white', 'gray',
+      'morning', 'noon', 'sunset', 'night', 'midnight', 'dawn', 'dusk', 'summer', 'autumn', 'winter', 'birthday', 'wedding',
+      'party', 'picnic', 'parade', 'carnival', 'festival', 'holiday', 'christmas', 'halloween', 'easter', 'valentine', 'fireworks', 'sparkler',
+      'balloon', 'confetti', 'streamer', 'banner', 'flag', 'gift', 'present', 'box', 'crate', 'barrel', 'jar', 'bottle',
+      'can', 'mug', 'cup', 'plate', 'bowl', 'saucer', 'tray', 'spoon', 'fork', 'knife', 'chopsticks', 'ladle',
+      'whisk', 'grater', 'peeler', 'strainer', 'colander', 'funnel', 'rollingpin', 'cuttingboard', 'teapot', 'thermos', 'pitcher', 'jug',
+      'aquarium', 'terrarium', 'birdhouse', 'kennel', 'nest', 'hive', 'web', 'cocoon', 'shell', 'coral', 'seaweed', 'drumstick',
+      'drumsticks', 'paintbrush', 'palette', 'easel', 'canvas', 'portrait', 'statue', 'sculpture', 'monument', 'sphinx', 'colosseum', 'silo',
+      'greenhouse', 'orchard', 'vineyard', 'meadow', 'swamp', 'marsh', 'geyser', 'hotairballoon', 'parachute', 'hangglider', 'skateboard', 'rollerblade',
+      'surfboard', 'paddleboard', 'jetski', 'snowmobile', 'sled', 'toboggan', 'skis', 'skates', 'goggles', 'snorkel', 'fins', 'flippers',
+      'wetsuit', 'lifejacket', 'buoy', 'treasure', 'chest', 'coin', 'jewel', 'scepter', 'throne', 'dungeon', 'prison', 'handcuffs',
+      'jail', 'cell', 'key', 'lock', 'padlock', 'keyhole', 'doorknob', 'hinge', 'latch', 'carpet', 'rug', 'mat',
+      'blinds', 'drapes', 'cushion', 'doily', 'tablecloth', 'napkin', 'coaster', 'placemat', 'ashtray', 'lighter', 'match', 'torch',
+      'campfire', 'bonfire', 'smoke', 'ash', 'spark', 'ember', 'coal', 'airport', 'station', 'harbor', 'port', 'courtyard',
+      'playground', 'sandbox', 'seesaw', 'slide', 'swing', 'merrygoround', 'ferriswheel', 'rollercoaster', 'carousel', 'trampoline', 'maze', 'arcade',
+      'billiards', 'darts', 'chess', 'checkers', 'domino', 'dice', 'poker', 'puzzle', 'crossword', 'origami', 'kite', 'yoyo',
+      'pinwheel', 'boomerang', 'frisbee', 'hulahoop', 'jumprope', 'marbles', 'slingshot', 'catapult', 'cannon', 'tank', 'missile', 'torpedo',
+      'grenade', 'dynamite', 'landmine', 'bunker', 'trench', 'jetpack', 'hoverboard', 'segway', 'monorail', 'cablecar', 'gondola', 'rickshaw',
+      'wagon', 'carriage', 'chariot', 'wheelbarrow', 'stroller', 'snowboard', 'bagpipe', 'bongo', 'bugle', 'castanets', 'clarinet', 'cymbal',
+      'gong', 'harmonica', 'kazoo', 'lute', 'mandolin', 'maracas', 'oboe', 'organ', 'piccolo', 'recorder', 'sitar', 'tuba',
+      'ukulele', 'viola', 'metronome', 'turntable', 'cassette', 'vinyl', 'gramophone', 'megaphone', 'siren', 'whistle', 'bell', 'chime',
+      'radar', 'sonar', 'antenna', 'periscope', 'kaleidoscope', 'hourglass', 'sundial', 'stopwatch', 'pendulum', 'barometer', 'scale', 'abacus',
+      'calculator', 'typewriter', 'projector', 'scanner', 'webcam', 'joystick', 'gamepad', 'router', 'modem', 'microchip', 'circuit', 'robot',
+      'android', 'cyborg', 'drone', 'hologram', 'portal', 'blackhole', 'nebula', 'eclipse', 'aurora', 'crescent', 'crater', 'horizon',
+      'equator', 'avalanche', 'earthquake', 'tsunami', 'eruption', 'oasis', 'mirage', 'savanna', 'tundra', 'prairie', 'redwood', 'cypress',
+      'sycamore', 'chestnut', 'acorn', 'pinecone', 'dandelion', 'clover', 'shamrock', 'lavender', 'marigold', 'daffodil', 'hibiscus', 'jasmine',
+      'magnolia', 'peony', 'iris', 'poppy', 'bluebell', 'buttercup', 'snapdragon', 'hydrangea', 'chrysanthemum', 'carnation', 'aloe', 'ivy',
+      'vine', 'briar', 'thorn', 'pollen', 'nectar', 'honeycomb', 'antelope', 'armadillo', 'baboon', 'barracuda', 'bison', 'bobcat',
+      'buffalo', 'buzzard', 'canary', 'caribou', 'cassowary', 'catfish', 'centipede', 'chinchilla', 'chipmunk', 'clam', 'clownfish', 'cockatoo',
+      'condor', 'cougar', 'coyote', 'crowbar', 'cuttlefish', 'dachshund', 'dalmatian', 'dingo', 'dodo', 'dormouse', 'echidna', 'emu',
+      'ermine', 'ferret', 'firefly', 'flounder', 'gazelle', 'gerbil', 'gibbon', 'gnu', 'gopher', 'greyhound', 'grizzly', 'groundhog',
+      'gull', 'haddock', 'halibut', 'hammerhead', 'heron', 'hornet', 'hound', 'hummingbird', 'ibex', 'impala', 'jackal', 'jay',
+      'jerboa', 'kingfisher', 'komodo', 'kookaburra', 'krill', 'lemming', 'lemur', 'lynx', 'macaw', 'mackerel', 'magpie', 'mallard',
+      'manatee', 'mandrill', 'manta', 'mantis', 'marmot', 'mastiff', 'meerkat', 'mink', 'mockingbird', 'mongoose', 'moorhen', 'narwhal',
+      'newt', 'nightingale', 'ocelot', 'okapi', 'opossum', 'orangutan', 'orca', 'oriole', 'oryx', 'osprey', 'oyster', 'parakeet',
+      'partridge', 'pheasant', 'piranha', 'platypus', 'plover', 'pointer', 'polecat', 'poodle', 'porcupine', 'porpoise', 'possum', 'prawn',
+      'puffin', 'pug', 'puma', 'quail', 'quokka', 'ram', 'rattlesnake', 'rooster', 'rottweiler', 'salamander', 'sandpiper', 'sardine',
+      'scallop', 'schnauzer', 'seagull', 'setter', 'shrew', 'siamese', 'snapper', 'snipe', 'spaniel', 'starling', 'sturgeon', 'sunfish',
+      'swallow', 'swordfish', 'tadpole', 'tapir', 'tarantula', 'termite', 'terrier', 'thrush', 'tortoise', 'toucan', 'trout', 'tuatara',
+      'urchin', 'vulture', 'wallaby', 'warthog', 'weasel', 'whippet', 'wildcat', 'wildebeest', 'wolverine', 'wombat', 'woodpecker', 'wren',
+      'yak', 'zebu', 'almond', 'anchovy', 'artichoke', 'arugula', 'aubergine', 'baguette', 'barley', 'basil', 'batter', 'bisque',
+      'bologna', 'bonbon', 'borscht', 'bouillon', 'bratwurst', 'brioche', 'brisket', 'broth', 'brussels', 'buckwheat', 'butterscotch', 'calamari',
+      'calzone', 'cannoli', 'cantaloupe', 'caper', 'caramel', 'cardamom', 'cashew', 'casserole', 'caviar', 'cheddar', 'cheesecake', 'chickpea',
+      'chive', 'chowder', 'churro', 'cider', 'cilantro', 'cinnamon', 'clove', 'cobbler', 'cocoa', 'cod', 'coleslaw', 'compote',
+      'coriander', 'cornbread', 'cornmeal', 'cornstarch', 'couscous', 'cranberry', 'crepe', 'crouton', 'crumb', 'crust', 'cumin', 'curd',
+      'currant', 'custard', 'danish', 'date', 'dill', 'dough', 'doughnut', 'dumpling', 'eclair', 'edamame', 'eggshell', 'enchilada',
+      'endive', 'espresso', 'falafel', 'fennel', 'feta', 'filet', 'flan', 'flour', 'focaccia', 'fondue', 'frankfurter', 'fritter',
+      'frosting', 'fudge', 'gelatin', 'gelato', 'gherkin', 'gingerbread', 'gnocchi', 'gouda', 'goulash', 'gourd', 'granola', 'grapefruit',
+      'gravy', 'grits', 'guacamole', 'gumbo', 'hamburger', 'hazelnut', 'herb', 'herring', 'hominy', 'honeydew', 'horseradish', 'hummus',
+      'icing', 'jalapeno', 'jelly', 'jerky', 'jicama', 'kale', 'kebab', 'kidney', 'kiwifruit', 'knish', 'kohlrabi', 'kumquat',
+      'lard', 'lasagna', 'latke', 'latte', 'leek', 'lentil', 'licorice', 'linguine', 'lychee', 'macaroni', 'macaroon', 'margarine',
+      'marjoram', 'marmalade', 'marzipan', 'mayonnaise', 'meatball', 'meatloaf', 'meringue', 'millet', 'mint', 'mocha', 'molasses', 'mozzarella',
+      'mulberry', 'mussel', 'mutton', 'nachos', 'nougat', 'nutmeg', 'oats', 'okra', 'omelet', 'oregano', 'paella', 'paprika',
+      'parmesan', 'parsley', 'parsnip', 'pastrami', 'pastry', 'pate', 'peanut', 'pecan', 'penne', 'pepperoni', 'persimmon', 'pesto',
+      'pilaf', 'pimento', 'pistachio', 'pita', 'plantain', 'poach', 'polenta', 'pomelo', 'pork', 'porridge', 'poultry', 'praline',
+      'prosciutto', 'prune', 'pudding', 'puff', 'quiche', 'quince', 'quinoa', 'raisin', 'ramen', 'ranch', 'ravioli', 'relish',
+      'rhubarb', 'rib', 'ricotta', 'risotto', 'roast', 'roll', 'rosemary', 'rye', 'saffron', 'sage', 'salami', 'salsa',
+      'salt', 'sauce', 'sauerkraut', 'scallion', 'scone', 'seafood', 'semolina', 'sesame', 'shallot', 'sherbet', 'shortbread', 'shortcake',
+      'sirloin', 'slaw', 'slider', 'snack', 'sorbet', 'souffle', 'sourdough', 'soy', 'soybean', 'spam', 'spice', 'squash',
+      'strudel', 'stuffing', 'sub', 'succotash', 'suet', 'sugar', 'sundae', 'sweetener', 'taffy', 'tamale', 'tangerine', 'tapioca',
+      'taro', 'tart', 'tater', 'tequila', 'teriyaki', 'thyme', 'toffee', 'tofu', 'tortilla', 'tostada', 'truffle', 'turmeric',
+      'turnip', 'udon', 'vanilla', 'veal', 'vegan', 'vegetable', 'venison', 'vermicelli', 'vinaigrette', 'vinegar', 'walnut', 'wasabi',
+      'watercress', 'whey', 'whipped', 'whiskey', 'wiener', 'wing', 'wonton', 'yam', 'yeast', 'yolk', 'zest'
     ];
 
     // Bot Sketch Templates for Solo/Bot Drawing Turns (simple recognizable drawings!)
@@ -617,6 +762,7 @@
       drawerIdx: 0,
       round: 1,
       maxRounds: 3,
+      wordLang: 'tanglish',
       usedWords: new Set(),
       word: '',
       hintIndices: [],
@@ -642,7 +788,10 @@
       log.scrollTop = log.scrollHeight;
     }
 
-    function startMatch(onlineSeats = null, roundsCount = 3) {
+    let selectedWordLang = 'tanglish';
+    function getActiveWordList() { return state.wordLang === 'english' ? ENGLISH_WORDS : TANGLISH_WORDS; }
+    function startMatch(onlineSeats = null, roundsCount = 3, langOverride = null) {
+      state.wordLang = langOverride || selectedWordLang || 'tanglish';
       state.onlineMode = !!onlineSeats;
       state.round = 1;
       state.maxRounds = Math.max(3, Math.min(10, roundsCount || 3));
@@ -700,7 +849,8 @@
         const letterCount = state.word.replace(/\s+/g, '').length;
         let revealCount = 0;
         if (state.timeLeft <= 50) revealCount = 1;
-        if (state.timeLeft <= 20 && letterCount >= 4) revealCount = 2;
+        if (state.timeLeft <= 30) revealCount = 2;
+        if (state.timeLeft <= 10 && letterCount >= 4) revealCount = 3;
         hintEl.textContent = maskWord(state.word, revealCount);
       }
       document.getElementById('timerPill').textContent = `${state.timeLeft}s`;
@@ -723,8 +873,9 @@
 
       if (amDrawer) {
         // Offer 3 random Tanglish words
-        let avail = TANGLISH_WORDS.filter(w => !state.usedWords.has(w));
-        if (avail.length < 3) { state.usedWords.clear(); avail = TANGLISH_WORDS.slice(); }
+        const wordBank = getActiveWordList();
+        let avail = wordBank.filter(w => !state.usedWords.has(w));
+        if (avail.length < 3) { state.usedWords.clear(); avail = wordBank.slice(); }
         const pool = avail.slice().sort(() => Math.random() - 0.5);
         const picks = [pool[0], pool[1], pool[2]];
         const box = document.getElementById('wordPickBox');
@@ -760,7 +911,7 @@
         const j = Math.floor(Math.random() * (i + 1));
         [letterPositions[i], letterPositions[j]] = [letterPositions[j], letterPositions[i]];
       }
-      state.hintIndices = letterPositions.slice(0, 2);
+      state.hintIndices = letterPositions.slice(0, 3);
       state.phase = 'DRAWING';
       state.timeLeft = 60;
       document.getElementById('wordPickBox').classList.remove('open');
@@ -782,7 +933,8 @@
           if (bots.length === 0) return;
           const b = bots[Math.floor(Math.random() * bots.length)];
           const isCorrect = state.timeLeft < 42 && Math.random() < 0.25;
-          const guess = isCorrect ? state.word : TANGLISH_WORDS[Math.floor(Math.random() * TANGLISH_WORDS.length)];
+          const wb = getActiveWordList();
+          const guess = isCorrect ? state.word : wb[Math.floor(Math.random() * wb.length)];
           if (state.onlineMode) sendWS({ type: 'DRAW_GUESS', seat: b.seat, guess });
           else handleGuess(b.seat, guess);
         }, 2800);
@@ -906,6 +1058,13 @@
       nextStep();
     }
 
+    
+    document.querySelectorAll('#gateLangPills .mode-pill, #onlineLangPills .mode-pill').forEach(b => {
+      b.addEventListener('click', () => {
+        selectedWordLang = b.dataset.lang;
+        document.querySelectorAll('[data-lang]').forEach(x => x.classList.toggle('selected', x.dataset.lang === selectedWordLang));
+      });
+    });
     document.getElementById('btnGateOnline').addEventListener('click', () => { gateOverlay.classList.remove('open'); document.getElementById('btnOnline').click(); });
     document.getElementById('btnGatePlay').addEventListener('click', () => {
       sfx.init(); runCountdown(() => startMatch(null));
@@ -950,7 +1109,7 @@
           if (msg.type === 'SPECTATE_START') { net.mySeat = -1; msg.type = 'START_GAME'; }
           if (msg.type === 'START_GAME') {
             document.getElementById('onlineModal').classList.remove('open');
-            runCountdown(() => startMatch(msg.seats, msg.rounds || 3));
+            runCountdown(() => startMatch(msg.seats, msg.rounds || 3, msg.teamMode || 'tanglish'));
           }
           if (msg.type === 'DRAW_WORD') beginDrawing(msg.word);
           if (msg.type === 'DRAW_STROKE') drawSegment(msg.x0, msg.y0, msg.x1, msg.y1, msg.color, msg.size);
@@ -976,12 +1135,12 @@
       connectAndSend({ type: 'JOIN', game: 'draw', nick: document.getElementById('inpNick').value.trim() || 'ARTIST', code });
     });
     document.getElementById('btnAddBot').addEventListener('click', () => sendWS({ type: 'ADD_BOT' }));
-    document.getElementById('btnStartOnline').addEventListener('click', () => sendWS({ type: 'START_GAME', rounds: parseInt(document.getElementById('selRounds').value, 10) || 3 }));
+    document.getElementById('btnStartOnline').addEventListener('click', () => sendWS({ type: 'START_GAME', teamMode: selectedWordLang, rounds: parseInt(document.getElementById('selRounds').value, 10) || 3 }));
     document.getElementById('btnNewGame').addEventListener('click', () => {
       gateStartBox.style.display = 'block'; gateCountdownBox.style.display = 'none'; gateOverlay.classList.add('open');
     });
     document.getElementById('btnPlayAgain').addEventListener('click', () => {
-      if (state.onlineMode && net.isHost) sendWS({ type: 'START_GAME', rounds: state.maxRounds });
+      if (state.onlineMode && net.isHost) sendWS({ type: 'START_GAME', teamMode: state.wordLang, rounds: state.maxRounds });
       else runCountdown(() => startMatch(null));
     });
     document.getElementById('btnSound').addEventListener('click', (e) => { sfx.enabled = !sfx.enabled; e.currentTarget.textContent = sfx.enabled ? '🔊 SFX' : '🔇 MUTE'; });
