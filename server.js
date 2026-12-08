@@ -334,6 +334,16 @@ const ROUTES = {
 
 const server = http.createServer((req, res) => {
   const cleanUrl = (req.url || '/').split('?')[0];
+  if (cleanUrl === '/manifest.json' || cleanUrl === '/sw.js' || cleanUrl === '/icon-192.png' || cleanUrl === '/icon-512.png') {
+    const assetPath = path.join(PUBLIC_DIR, cleanUrl.slice(1));
+    const ctype = cleanUrl.endsWith('.json') ? 'application/manifest+json' : (cleanUrl.endsWith('.js') ? 'application/javascript' : 'image/png');
+    fs.readFile(assetPath, (err, data) => {
+      if (err) { res.writeHead(404); res.end('Not found'); return; }
+      res.writeHead(200, { 'Content-Type': ctype });
+      res.end(data);
+    });
+    return;
+  }
   if (cleanUrl.startsWith('/models/') && cleanUrl.endsWith('.glb') && !cleanUrl.includes('..')) {
     const modelPath = path.join(PUBLIC_DIR, cleanUrl.slice(1));
     fs.readFile(modelPath, (err, data) => {

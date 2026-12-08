@@ -4,6 +4,10 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
   <title>PIXEL ARCADE HUB — Multiplayer Games</title>
+  <link rel="manifest" href="/manifest.json" />
+  <link rel="apple-touch-icon" href="/icon-192.png" />
+  <meta name="theme-color" content="#0a0714" />
+  <meta name="mobile-web-app-capable" content="yes" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
@@ -106,6 +110,7 @@
   <div class="hub">
     <h1>♛ PIXEL ARCADE HUB</h1>
     <div class="sub">16 Multiplayer &amp; Bot Pixel Games</div>
+    <div style="text-align:center; margin-bottom:12px;"><button id="btnInstallApp" style="display:none; padding:9px 14px; background:linear-gradient(180deg,#38bdf8,#156eb8); color:#fff; border:2px solid #bae6fd; font-family:'Press Start 2P',monospace; font-size:10px; cursor:pointer;">📲 INSTALL ANDROID APP</button></div>
 
     <div class="search-wrap">
       <span class="search-icon">🔍</span>
@@ -309,6 +314,26 @@
         });
         emptyMsg.style.display = shown === 0 ? 'block' : 'none';
       });
+
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('/sw.js').catch(() => {});
+      }
+      let deferredPrompt = null;
+      const installBtn = document.getElementById('btnInstallApp');
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        deferredPrompt = e;
+        if (installBtn) installBtn.style.display = 'inline-block';
+      });
+      if (installBtn) {
+        installBtn.addEventListener('click', async () => {
+          if (!deferredPrompt) return;
+          deferredPrompt.prompt();
+          await deferredPrompt.userChoice;
+          deferredPrompt = null;
+          installBtn.style.display = 'none';
+        });
+      }
     })();
   </script>
 </body>
