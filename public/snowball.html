@@ -172,6 +172,7 @@
         <button class="mode-pill" data-gm="local">2P LOCAL</button>
       </div>
       <button class="px-btn gold" id="btnGatePlay" style="width:100%; justify-content:center; padding:13px; font-family:'Press Start 2P',monospace; font-size:13px;">▶ PLAY</button>
+      <button class="px-btn cyan" id="btnGateOnline" style="width:100%; justify-content:center; margin-top:8px; padding:11px; font-family:'Press Start 2P',monospace; font-size:11px;">🌐 ONLINE</button>
     </div>
     <div class="gate-card" id="gateCountdownBox" style="display:none; background:transparent; border:none; box-shadow:none;">
       <div class="countdown-num" id="countdownNum">3</div>
@@ -689,6 +690,7 @@
       chosenMode = b.dataset.gm;
       document.querySelectorAll('#gateModePills .mode-pill').forEach(x => x.classList.toggle('selected', x === b));
     }));
+    document.getElementById('btnGateOnline').addEventListener('click', () => { gateOverlay.classList.remove('open'); document.getElementById('btnOnline').click(); });
     document.getElementById('btnGatePlay').addEventListener('click', () => {
       sfx.init(); runCountdown(() => startMatch(chosenMode, null));
     });

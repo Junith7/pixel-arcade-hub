@@ -85,8 +85,8 @@ function handleClientMessage(client, raw) {
   if (msg.type === 'CREATE') {
     leaveCurrentRoom(client);
     const code = makeRoomCode();
-    const game = ['ludo', 'snake', 'bomb', 'bingo', 'tennis', 'carrom', 'memory', 'jenga', 'connect', 'snowball', 'cuppong', 'animalstack', 'pullrope'].includes(msg.game) ? msg.game : 'ludo';
-    const maxPlayers = (game === 'bomb' || game === 'memory' || game === 'jenga' || game === 'connect' || game === 'snowball' || game === 'pullrope') ? 2 : 4;
+    const game = ['ludo', 'snake', 'bomb', 'bingo', 'tennis', 'carrom', 'memory', 'jenga', 'connect', 'snowball', 'cuppong', 'animalstack', 'pullrope', 'zombie', 'gofish', 'redlight'].includes(msg.game) ? msg.game : 'ludo';
+    const maxPlayers = game === 'redlight' ? 10 : ((game === 'bomb' || game === 'memory' || game === 'jenga' || game === 'connect' || game === 'snowball' || game === 'pullrope') ? 2 : 4);
     const room = { code, game, maxPlayers, hostSeat: 0, started: false, teamMode: 'solo', clients: new Map(), bombPlates: {} };
     client.seat = 0; client.nick = String(msg.nick || 'PLAYER').slice(0, 12);
     client.isBot = false; client.room = room;
@@ -197,6 +197,32 @@ function handleClientMessage(client, raw) {
     return;
   }
 
+  // Red Light Green Light (10P)
+  if (msg.type === 'RL_LIGHT' && room.game === 'redlight' && client.seat === room.hostSeat) {
+    broadcastRoom(room, { type: 'RL_LIGHT', light: msg.light === 'RED' ? 'RED' : 'GREEN', dur: Number(msg.dur) || 2400 });
+    return;
+  }
+  if (msg.type === 'RL_STATE' && room.game === 'redlight') {
+    broadcastRoom(room, { type: 'RL_STATE', seat: client.seat, progress: Number(msg.progress) || 0, alive: !!msg.alive, finished: !!msg.finished, running: !!msg.running });
+    return;
+  }
+  if (msg.type === 'RL_SHOT' && room.game === 'redlight') {
+    broadcastRoom(room, { type: 'RL_SHOT', targetSeat: parseInt(msg.targetSeat, 10) || 0 });
+    return;
+  }
+
+  // Go Fish 52-Card Game
+  if (msg.type === 'FISH_ASK' && room.game === 'gofish') {
+    broadcastRoom(room, { type: 'FISH_ASK', seat: client.seat, targetSeat: parseInt(msg.targetSeat, 10) || 0, rank: String(msg.rank || 'A') });
+    return;
+  }
+
+  // Old Zombie 33-Card Game
+  if (msg.type === 'ZOMBIE_PICK' && room.game === 'zombie') {
+    broadcastRoom(room, { type: 'ZOMBIE_PICK', seat: client.seat, cardIdx: parseInt(msg.cardIdx, 10) || 0 });
+    return;
+  }
+
   // Pixel Pull the Rope
   if (msg.type === 'ROPE_PULL' && room.game === 'pullrope') {
     broadcastRoom(room, { type: 'ROPE_PULL', seat: client.seat });
@@ -297,7 +323,13 @@ const ROUTES = {
   '/animalstack': 'animalstack.html',
   '/animalstack.html': 'animalstack.html',
   '/pullrope': 'pullrope.html',
-  '/pullrope.html': 'pullrope.html'
+  '/pullrope.html': 'pullrope.html',
+  '/zombie': 'zombie.html',
+  '/zombie.html': 'zombie.html',
+  '/gofish': 'gofish.html',
+  '/gofish.html': 'gofish.html',
+  '/redlight': 'redlight.html',
+  '/redlight.html': 'redlight.html'
 };
 
 const server = http.createServer((req, res) => {

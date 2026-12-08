@@ -1,0 +1,1094 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>GO FISH! — Premium 52-Card Book Match</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-top: #143652;
+      --bg-mid: #1d4d73;
+      --bg-bot: #0e2438;
+      --glass-bg: rgba(12, 26, 46, 0.86);
+      --gold: #ffd036;
+      --aqua: #38bdf8;
+      --text-main: #f9f6ee;
+      --text-dim: #9ec5e6;
+    }
+
+    * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden;
+      background: linear-gradient(180deg, var(--bg-top) 0%, var(--bg-mid) 55%, var(--bg-bot) 100%);
+      color: var(--text-main);
+      font-family: 'Silkscreen', 'Courier New', monospace;
+    }
+
+    /* Scenic Ocean Pond, Soft Waves & Rising Bubbles */
+    .scenic-bg { position: fixed; inset: 0; z-index: 0; pointer-events: none; overflow: hidden; }
+    .scenic-bg svg { width: 112%; height: 100%; margin-left: -6%; display: block; }
+    .wave-back { animation: waveSway1 6s ease-in-out infinite alternate; transform-origin: center; }
+    .wave-mid { animation: waveSway2 4.8s ease-in-out infinite alternate; transform-origin: center; }
+    .wave-front { animation: waveSway3 3.8s ease-in-out infinite alternate; transform-origin: center; }
+    @keyframes waveSway1 {
+      0% { transform: translate(-14px, 0px); }
+      100% { transform: translate(14px, 6px); }
+    }
+    @keyframes waveSway2 {
+      0% { transform: translate(16px, 4px); }
+      100% { transform: translate(-16px, -4px); }
+    }
+    @keyframes waveSway3 {
+      0% { transform: translate(-12px, -3px); }
+      100% { transform: translate(12px, 5px); }
+    }
+    .bubble-layer { position: fixed; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
+    .ocean-bubble {
+      position: absolute; bottom: -40px; border-radius: 50%;
+      background: radial-gradient(circle at 30% 30%, rgba(255,255,255,0.75), rgba(125,211,252,0.28) 55%, rgba(56,189,248,0.08) 100%);
+      border: 1.5px solid rgba(186,230,253,0.65);
+      box-shadow: 0 0 10px rgba(56,189,248,0.35);
+      animation: bubbleRise linear forwards;
+    }
+    @keyframes bubbleRise {
+      0% { transform: translateY(0) translateX(0) scale(0.7); opacity: 0; }
+      10% { opacity: 0.9; }
+      50% { transform: translateY(-55vh) translateX(14px) scale(1); opacity: 0.85; }
+      100% { transform: translateY(-115vh) translateX(-12px) scale(1.15); opacity: 0; }
+    }
+
+    .glass-panel {
+      background: var(--glass-bg);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 2px solid rgba(255,255,255,0.22);
+      box-shadow: 0 10px 28px rgba(0,0,0,0.65);
+    }
+
+    .pause-fab {
+      position: fixed; top: 10px; right: 10px; z-index: 45;
+      width: 38px; height: 38px; padding: 0; border-radius: 50%;
+      font-size: 15px; background: rgba(12,26,46,0.92);
+      border: 2px solid #ffd036; color: #ffea8a;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.65);
+      cursor: pointer; display: grid; place-items: center;
+    }
+
+    .hud-top { display: none !important; }
+    .hud-top.menu-open {
+      display: flex !important; position: fixed !important;
+      top: 50% !important; left: 50% !important; transform: translate(-50%, -50%) !important;
+      width: min(92vw, 380px) !important; flex-direction: column !important;
+      align-items: stretch !important; gap: 14px !important; padding: 20px !important;
+      z-index: 55 !important; background: rgba(12,24,44,0.97) !important;
+      border: 3px solid #ffd036 !important; border-radius: 12px !important;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.92), 0 0 0 9999px rgba(6,12,24,0.72) !important;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-icon { width: 30px; height: 30px; border-radius: 8px; display: grid; place-items: center; background: #0284c7; color: #fff; border: 2px solid #fff; font-size: 16px; }
+    .brand-title { font-family: 'Press Start 2P', monospace; font-size: 11px; color: #ffea8a; }
+    .brand-sub { font-size: 10px; color: var(--text-dim); margin-top: 2px; }
+    .top-btns { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+
+    .px-btn {
+      font-family: 'Silkscreen', monospace; font-weight: 700; font-size: 12px;
+      padding: 9px 12px; border-radius: 8px;
+      background: rgba(24,52,86,0.9); color: var(--text-main);
+      border: 2px solid rgba(165,220,255,0.42); box-shadow: 0 3px 0 #071424;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .px-btn.gold { background: linear-gradient(180deg, #ffe074, #d48e15); color: #211000; border-color: #fff6be; }
+    .px-btn.cyan { background: linear-gradient(180deg, #38bdf8, #156eb8); color: #fff; border-color: #bae6fd; }
+
+    /* 4-Seat Table Arena */
+    .arena { position: fixed; inset: 0; z-index: 2; pointer-events: none; }
+    .arena > * { pointer-events: auto; }
+
+    .seat-badge {
+      display: flex; flex-direction: column; align-items: center; gap: 3px;
+      padding: 4px 6px; border-radius: 10px;
+      transition: transform 0.16s, background 0.16s, box-shadow 0.16s;
+    }
+    .avatar-ring {
+      width: 42px; height: 42px; border-radius: 50%;
+      background: linear-gradient(135deg, #0284c7, #1e3a8a);
+      border: 3px solid rgba(255,255,255,0.45);
+      display: grid; place-items: center; font-size: 20px;
+      box-shadow: 0 4px 12px rgba(0,0,0,0.55);
+      transition: border-color 0.2s, box-shadow 0.2s, transform 0.2s;
+    }
+    .seat-badge.active .avatar-ring {
+      border-color: #ffd036;
+      box-shadow: 0 0 18px rgba(255, 208, 54, 0.85);
+      transform: scale(1.08);
+    }
+    .seat-badge.askable {
+      cursor: pointer;
+      background: rgba(56, 189, 248, 0.2);
+      box-shadow: 0 0 16px rgba(56, 189, 248, 0.55);
+      border: 2px dashed #7dd3fc;
+      animation: askPulse 0.8s ease-in-out infinite alternate;
+    }
+    @keyframes askPulse { from { transform: scale(1); } to { transform: scale(1.06); } }
+
+    .seat-name {
+      font-size: 10px; font-weight: 700; color: #fff;
+      text-shadow: 0 2px 4px rgba(0,0,0,0.85);
+      display: flex; align-items: center; gap: 4px;
+    }
+    .book-pill {
+      font-family: 'Press Start 2P', monospace; font-size: 8px;
+      padding: 2px 6px; border-radius: 10px;
+      background: rgba(12,24,44,0.88); border: 1px solid #ffd036; color: #ffea8a;
+    }
+    .turn-bar {
+      width: 54px; height: 5px; border-radius: 4px; background: rgba(0,0,0,0.45);
+      overflow: hidden; border: 1px solid rgba(255,255,255,0.2); opacity: 0;
+    }
+    .seat-badge.active .turn-bar { opacity: 1; }
+    .turn-fill { width: 100%; height: 100%; background: linear-gradient(90deg, #ffd036, #38bdf8); }
+
+    /* Seat Positions */
+    .seat-top {
+      position: fixed; top: 8px; left: 50%; transform: translateX(-50%);
+      display: flex; flex-direction: column; align-items: center; gap: 4px;
+    }
+    .top-cards { display: flex; justify-content: center; align-items: center; height: 46px; }
+    .top-cards .mini-back { margin-left: -18px; }
+    .top-cards .mini-back:first-child { margin-left: 0; }
+
+    .seat-top.askable, .seat-left.askable, .seat-right.askable { cursor: pointer; }
+    .seat-left {
+      position: fixed; left: 6px; top: 38%; transform: translateY(-50%);
+      display: flex; align-items: center; gap: 6px; z-index: 9;
+    }
+    .left-cards { display: flex; flex-direction: column; align-items: center; }
+    .left-cards .side-back { margin-top: -26px; }
+    .left-cards .side-back:first-child { margin-top: 0; }
+
+    .seat-right {
+      position: fixed; right: 6px; top: 38%; transform: translateY(-50%);
+      display: flex; flex-direction: row-reverse; align-items: center; gap: 6px; z-index: 9;
+    }
+    .right-cards { display: flex; flex-direction: column; align-items: center; }
+    .right-cards .side-back { margin-top: -26px; }
+    .right-cards .side-back:first-child { margin-top: 0; }
+
+    .mini-back, .side-back {
+      position: relative; overflow: hidden;
+      background: linear-gradient(145deg, #1e3a8a 0%, #0f172a 100%);
+      border: 2px solid #bae6fd; border-radius: 6px;
+      box-shadow: 0 3px 8px rgba(0,0,0,0.6), inset 0 1px 1px rgba(255,255,255,0.35);
+      display: grid; place-items: center;
+    }
+    .mini-back { width: 38px; height: 52px; font-size: 14px; }
+    .side-back { width: 54px; height: 38px; font-size: 14px; }
+
+    /* Center Pond Stack (Top-Center) + Separate Text Zone Below It */
+    .center-pond {
+      position: fixed; top: 34%; left: 50%; transform: translate(-50%, -50%);
+      display: flex; flex-direction: column; align-items: center; gap: 6px;
+      z-index: 6; pointer-events: none;
+    }
+    .deck-stack {
+      position: relative; width: 62px; height: 86px;
+      cursor: default;
+    }
+    .deck-card {
+      position: absolute; inset: 0; border-radius: 8px;
+      background: linear-gradient(145deg, #1e3a8a 0%, #0f172a 100%);
+      border: 2px solid #ffd036;
+      box-shadow: 0 6px 16px rgba(0,0,0,0.75);
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
+      font-size: 20px; transition: transform 0.14s ease;
+    }
+    .deck-cnt {
+      font-family: 'Press Start 2P', monospace; font-size: 8px; color: #ffea8a;
+    }
+    /* Dedicated Text Zone strictly below center cards & above bottom hand */
+    .text-zone {
+      position: fixed; bottom: 192px; left: 50%; transform: translateX(-50%);
+      width: min(56vw, 340px); display: flex; flex-direction: column; align-items: center; gap: 6px;
+      z-index: 7; pointer-events: none; text-align: center;
+    }
+    .choosing-msg {
+      font-size: clamp(10px, 2.5vw, 13px); font-weight: 700; color: #f8fafc;
+      text-shadow: 0 2px 8px rgba(0,0,0,0.85); line-height: 1.45;
+      background: rgba(10, 22, 42, 0.85); padding: 7px 12px; border-radius: 10px;
+      border: 1px solid rgba(255,255,255,0.22);
+    }
+    .neon-card-txt {
+      display: inline-block; padding: 1px 7px; border-radius: 6px;
+      font-family: 'Press Start 2P', monospace; font-size: 10px;
+      color: #00f5ff; background: rgba(0, 245, 255, 0.14);
+      border: 1px solid #00f5ff;
+      text-shadow: 0 0 8px #00f5ff, 0 0 14px #38bdf8;
+      box-shadow: 0 0 10px rgba(0, 245, 255, 0.45);
+    }
+    .pair-flash {
+      padding: 5px 11px; border-radius: 16px;
+      font-family: 'Press Start 2P', monospace; font-size: 8px;
+      background: rgba(12, 24, 44, 0.94); border: 2px solid #ffd036; color: #ffea8a;
+      opacity: 0; transition: opacity 0.2s; pointer-events: none;
+    }
+    .pair-flash.show { opacity: 1; }
+
+    /* Bottom Player Hand (Fanned Glossy Cards — Click to Select Rank!) */
+    .seat-bottom {
+      position: fixed; bottom: 8px; left: 50%; transform: translateX(-50%);
+      width: 100%; max-width: 700px; padding: 0 8px;
+      display: flex; flex-direction: column; align-items: center; gap: 6px;
+    }
+    .my-cards {
+      display: flex; justify-content: center; align-items: flex-end;
+      padding: 12px 4px 4px 4px; min-height: 98px; width: 100%; overflow: visible;
+    }
+    .p-card {
+      position: relative; overflow: hidden; flex-shrink: 0;
+      width: var(--cw, 58px); height: var(--ch, 84px); border-radius: 7px;
+      margin-left: var(--ml, -14px);
+      background: linear-gradient(170deg, #ffffff 0%, #e5e7eb 100%);
+      color: #111827; border: 2px solid #1f2937;
+      box-shadow: -2px 4px 10px rgba(0,0,0,0.55), inset 0 1px 2px #fff;
+      display: flex; flex-direction: column; align-items: center; justify-content: space-between;
+      padding: 4px; font-weight: 700; cursor: pointer;
+      transition: transform 0.16s cubic-bezier(0.22,1,0.36,1), border-color 0.14s, box-shadow 0.14s;
+    }
+    .p-card:first-child { margin-left: 0; }
+    .p-card.red { color: #dc2626; }
+    .p-card.selected-rank {
+      transform: translateY(-16px) scale(1.1) !important;
+      border: 3px solid #ffd036 !important;
+      box-shadow: 0 0 18px rgba(255, 208, 54, 0.9), 0 8px 16px rgba(0,0,0,0.75) !important;
+      z-index: 12 !important;
+    }
+    .c-top { align-self: flex-start; display: flex; flex-direction: column; align-items: center; line-height: 1; }
+    .c-rank { font-family: 'Press Start 2P', monospace; font-size: var(--fs-rank, 10px); }
+    .c-pip { font-size: var(--fs-rank, 10px); margin-top: 1px; }
+    .c-art { font-size: var(--fs-art, 22px); line-height: 1; }
+    .c-bot { font-size: var(--fs-bot, 8px); opacity: 0.7; align-self: flex-end; }
+
+    /* Flying Card Animation */
+    .flying-card {
+      position: fixed; z-index: 40; pointer-events: none;
+      width: 56px; height: 82px; border-radius: 7px;
+      background: linear-gradient(145deg, #1e3a8a 0%, #0f172a 100%);
+      border: 2px solid #ffd036;
+      box-shadow: 0 10px 26px rgba(0,0,0,0.85), 0 0 18px rgba(56,189,248,0.65);
+      display: flex; flex-direction: column; align-items: center; justify-content: center;
+      font-size: 22px;
+      transition: left 0.48s cubic-bezier(0.22, 1, 0.36, 1), top 0.48s cubic-bezier(0.22, 1, 0.36, 1), transform 0.48s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    .flying-card.face-up {
+      background: linear-gradient(170deg, #ffffff 0%, #e5e7eb 100%);
+      color: #111827; border-color: #ffd036;
+    }
+    .flying-card.face-up.red { color: #dc2626; }
+
+    /* Gate, Countdown & Pause */
+    .gate-overlay {
+      position: fixed; inset: 0; z-index: 60; background: rgba(6,12,24,0.85); backdrop-filter: blur(10px);
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .gate-overlay.open { display: flex; }
+    .gate-card {
+      width: 100%; max-width: 390px; text-align: center; background: rgba(12,24,44,0.96);
+      border: 3px solid var(--gold); border-radius: 12px; padding: 24px 20px; box-shadow: 0 18px 48px rgba(0,0,0,0.85);
+    }
+    .countdown-num { font-family: 'Press Start 2P', monospace; font-size: 64px; color: #ffea8a; text-shadow: 4px 4px 0 #4d2c00; animation: cdPop 0.5s steps(4); }
+    @keyframes cdPop { 0% { transform: scale(1.6); opacity: 0.4; } 100% { transform: scale(1); opacity: 1; } }
+
+    .remote-pause-banner {
+      position: fixed; inset: 0; z-index: 54; background: rgba(6,12,24,0.72); backdrop-filter: blur(6px);
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .remote-pause-banner.open { display: flex; }
+    .remote-pause-card { text-align: center; background: rgba(12,24,44,0.96); border: 3px solid #ffd036; border-radius: 12px; padding: 22px 24px; max-width: 340px; width: 100%; }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(6,12,24,0.82); backdrop-filter: blur(6px);
+      display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box { width: 100%; max-width: 440px; background: rgba(12,24,44,0.96); border: 3px solid var(--gold); border-radius: 12px; padding: 18px; }
+    .modal-title { font-family: 'Press Start 2P', monospace; font-size: 13px; color: #ffea8a; margin: 0 0 12px 0; }
+    .px-field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 9px; }
+    .px-field label { font-size: 11px; color: var(--text-dim); }
+    .px-input { width: 100%; padding: 7px 9px; background: rgba(6,14,28,0.9); border: 2px solid rgba(255,255,255,0.22); border-radius: 6px; color: #fff; font-family: 'Silkscreen', monospace; font-size: 12px; outline: none; }
+    .online-status { padding: 8px; background: rgba(6,14,28,0.8); border: 2px solid rgba(255,255,255,0.15); border-radius: 6px; font-size: 11px; color: #a5f3fc; margin-top: 8px; min-height: 32px; }
+    .setup-row { display: flex; align-items: center; justify-content: space-between; padding: 7px 9px; background: rgba(24,52,86,0.7); border: 2px solid rgba(255,255,255,0.14); border-radius: 6px; font-size: 12px; margin-top: 6px; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+  <!-- Scenic Ocean & Soft Animated Waves -->
+  <div class="scenic-bg">
+    <svg viewBox="0 0 460 800" preserveAspectRatio="xMidYMax slice">
+      <circle cx="350" cy="635" r="24" fill="#fde047" opacity="0.88" />
+      <circle cx="350" cy="635" r="42" fill="#fde047" opacity="0.16" />
+      <rect x="55" y="625" width="64" height="8" rx="4" fill="#ffffff" opacity="0.15" />
+      <rect x="235" y="655" width="28" height="75" fill="#e2e8f0" opacity="0.52" />
+      <polygon points="230,655 249,620 268,655" fill="#ef4444" opacity="0.8" />
+      <path class="wave-back" d="M-40,715 Q45,690 130,715 T300,715 T470,715 L470,820 L-40,820 Z" fill="#0e7490" opacity="0.45" />
+      <path class="wave-mid" d="M-40,738 Q55,714 150,738 T340,738 T520,738 L520,820 L-40,820 Z" fill="#0c4a6e" opacity="0.72" />
+      <path class="wave-front" d="M-40,762 Q65,742 170,762 T380,762 T540,762 L540,820 L-40,820 Z" fill="#082f49" opacity="0.9" />
+    </svg>
+  </div>
+  <div class="bubble-layer" id="bubbleLayer"></div>
+
+  <div class="arena">
+    <!-- Top Seat -->
+    <div class="seat-top" id="seatTop">
+      <div class="top-cards" id="topCards"></div>
+      <div class="seat-badge" id="badgeTop" data-role="2">
+        <div class="turn-bar"><div class="turn-fill"></div></div>
+        <div class="avatar-ring" id="avaTop">🐠</div>
+        <div class="seat-name"><span id="nameTop">FISH BOT 2</span></div>
+        <div class="book-pill" id="booksTop">📚 0</div>
+      </div>
+    </div>
+
+    <!-- Left Seat -->
+    <div class="seat-left" id="seatLeft">
+      <div class="left-cards" id="leftCards"></div>
+      <div class="seat-badge" id="badgeLeft" data-role="1">
+        <div class="turn-bar"><div class="turn-fill"></div></div>
+        <div class="avatar-ring" id="avaLeft">🐙</div>
+        <div class="seat-name"><span id="nameLeft">FISH BOT 1</span></div>
+        <div class="book-pill" id="booksLeft">📚 0</div>
+      </div>
+    </div>
+
+    <!-- Right Seat -->
+    <div class="seat-right" id="seatRight">
+      <div class="right-cards" id="rightCards"></div>
+      <div class="seat-badge" id="badgeRight" data-role="3">
+        <div class="turn-bar"><div class="turn-fill"></div></div>
+        <div class="avatar-ring" id="avaRight">🦈</div>
+        <div class="seat-name"><span id="nameRight">FISH BOT 3</span></div>
+        <div class="book-pill" id="booksRight">📚 0</div>
+      </div>
+    </div>
+
+    <!-- Center Pond Stack -->
+    <div class="center-pond">
+      <div class="deck-stack" id="deckStack">
+        <div class="deck-card" style="transform:translate(-3px,-3px);"></div>
+        <div class="deck-card" id="deckTopCard">
+          <span>🐟</span>
+          <span class="deck-cnt" id="deckCnt">32</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Dedicated Text Zone Below Center Cards -->
+    <div class="text-zone">
+      <div class="choosing-msg" id="choosingMsg">Shuffling 52 cards...</div>
+      <div class="pair-flash" id="pairFlash">BOOK COLLECTED!</div>
+    </div>
+
+    <!-- Bottom Seat (YOU) -->
+    <div class="seat-bottom">
+      <div class="my-cards" id="myCards"></div>
+      <div class="seat-badge" id="badgeBottom" data-role="0">
+        <div class="avatar-ring" id="avaBottom">🐳</div>
+        <div class="seat-name"><span id="nameBottom">YOU</span></div>
+        <div class="book-pill" id="booksBottom">📚 0</div>
+      </div>
+    </div>
+  </div>
+
+  <header class="hud-top glass-panel">
+    <div class="brand">
+      <div class="brand-icon">🐟</div>
+      <div>
+        <div class="brand-title">GO FISH!</div>
+        <div class="brand-sub" id="modeBadge">4P VS BOTS • 52 CARDS</div>
+      </div>
+    </div>
+    <div class="top-btns">
+      <button class="px-btn gold" id="btnResumeMenu">▶ RESUME</button>
+      <button class="px-btn" id="btnMainMenu">🏠 MAIN MENU</button>
+      <button class="px-btn cyan" id="btnOnline">🌐 ONLINE</button>
+      <button class="px-btn" id="btnSound">🔊 SFX</button>
+      <button class="px-btn gold" id="btnNewGame">✦ NEW GAME</button>
+    </div>
+  </header>
+
+  <!-- Play Gate & 3-2-1 Countdown -->
+  <div class="gate-overlay open" id="gateOverlay">
+    <div class="gate-card" id="gateStartBox">
+      <div style="font-size:38px; margin-bottom:10px;">🐟🃏📚</div>
+      <h2 class="modal-title" style="margin-bottom:8px;">GO FISH!</h2>
+      <div style="font-size:12px; color:#9ec5e6; margin-bottom:14px;">52 Cards • Collect Books (4 of a Kind)!<br/>Tap a Card Rank, Then Tap a Player to Ask!</div>
+      <button class="px-btn gold" id="btnGatePlay" style="width:100%; justify-content:center; padding:13px; font-family:'Press Start 2P',monospace; font-size:13px;">▶ PLAY</button>
+      <button class="px-btn cyan" id="btnGateOnline" style="width:100%; justify-content:center; margin-top:8px; padding:11px; font-family:'Press Start 2P',monospace; font-size:11px;">🌐 ONLINE</button>
+    </div>
+    <div class="gate-card" id="gateCountdownBox" style="display:none; background:transparent; border:none; box-shadow:none;">
+      <div class="countdown-num" id="countdownNum">3</div>
+    </div>
+  </div>
+
+  <div class="remote-pause-banner" id="remotePauseBanner">
+    <div class="remote-pause-card">
+      <div style="font-size:32px; margin-bottom:8px;">⏸</div>
+      <div class="modal-title" id="remotePauseText" style="margin-bottom:14px;">PAUSED BY PLAYER</div>
+      <button class="px-btn gold" id="btnRemoteResume" style="width:100%; justify-content:center;">▶ RESUME</button>
+    </div>
+  </div>
+
+  <!-- Online + Bot Lobby Modal -->
+  <div class="modal-backdrop" id="onlineModal">
+    <div class="modal-box">
+      <h2 class="modal-title">🌐 ONLINE GO FISH! (4P)</h2>
+      <div class="px-field">
+        <label for="inpNick">YOUR NICKNAME</label>
+        <input class="px-input" id="inpNick" maxlength="12" value="FISHER" />
+      </div>
+      <div class="px-field">
+        <label for="inpServer">SERVER URL (AUTO-FILLED ON WEBSITE)</label>
+        <input class="px-input" id="inpServer" placeholder="wss://your-server.onrender.com" />
+      </div>
+      <div style="display:flex; gap:8px; align-items:flex-end;">
+        <div class="px-field" style="flex:1; margin-bottom:0;">
+          <label for="inpRoom">ROOM CODE</label>
+          <input class="px-input" id="inpRoom" maxlength="4" placeholder="ABCD" style="text-transform:uppercase;" />
+        </div>
+        <button class="px-btn cyan" id="btnJoinRoom">JOIN</button>
+        <button class="px-btn gold" id="btnCreateRoom">CREATE</button>
+      </div>
+      <div class="online-status" id="onlineStatus">Create a 4-player room (add Bots if needed) and play!</div>
+      <div id="onlineLobbyList"></div>
+      <div class="modal-actions">
+        <button class="px-btn cyan" id="btnAddBot" style="display:none;">🤖 + ADD BOT</button>
+        <button class="px-btn" id="btnCloseOnline">CLOSE</button>
+        <button class="px-btn gold" id="btnStartOnline" style="display:none;">START MATCH ▶</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Winner Modal -->
+  <div class="modal-backdrop" id="winnerModal">
+    <div class="modal-box" style="text-align:center;">
+      <div style="font-size:42px; margin-bottom:8px;">🏆📚</div>
+      <h2 class="modal-title" id="winnerTitle">YOU WIN!</h2>
+      <div style="font-size:12px; color:#9ec5e6; margin-bottom:14px; line-height:1.5;" id="winnerSub">Most books collected!</div>
+      <div class="modal-actions" style="justify-content:center;">
+        <button class="px-btn gold" id="btnPlayAgain">PLAY AGAIN ▶</button>
+      </div>
+    </div>
+  </div>
+
+  <button class="pause-fab" id="pauseFab" title="Menu / Pause">⏸</button>
+
+  <script>
+  (() => {
+    'use strict';
+
+    const AVATARS = ['🐳', '🐙', '🐠', '🦈'];
+    const RANKS = ['A', '2', '3', '4', '5', '6', '7', '8', '9', '10', 'J', 'Q', 'K'];
+    const SUITS = [
+      { sym: '♥', color: 'red' },
+      { sym: '♦', color: 'red' },
+      { sym: '♠', color: 'black' },
+      { sym: '♣', color: 'black' }
+    ];
+
+    class FishAudio {
+      constructor() { this.ctx = null; this.enabled = true; this.noiseBuf = null; }
+      init() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) {
+            this.ctx = new AC();
+            const sr = this.ctx.sampleRate;
+            const buf = this.ctx.createBuffer(1, sr * 0.4, sr);
+            const data = buf.getChannelData(0);
+            for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+            this.noiseBuf = buf;
+          }
+        }
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+      }
+      noiseBurst(dur = 0.06, filterFreq = 1800, vol = 0.2, delay = 0) {
+        if (!this.enabled) return;
+        this.init(); if (!this.ctx || !this.noiseBuf) return;
+        const t = this.ctx.currentTime + delay;
+        const src = this.ctx.createBufferSource(); src.buffer = this.noiseBuf;
+        const flt = this.ctx.createBiquadFilter();
+        flt.type = 'bandpass'; flt.frequency.setValueAtTime(filterFreq, t); flt.Q.value = 1.4;
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        src.connect(flt); flt.connect(g); g.connect(this.ctx.destination);
+        src.start(t); src.stop(t + dur + 0.01);
+      }
+      tone(freq, dur, type = 'square', vol = 0.09, slide = null, delay = 0) {
+        if (!this.enabled) return;
+        this.init(); if (!this.ctx) return;
+        const t = this.ctx.currentTime + delay, osc = this.ctx.createOscillator(), g = this.ctx.createGain();
+        osc.type = type; osc.frequency.setValueAtTime(freq, t);
+        if (slide) osc.frequency.exponentialRampToValueAtTime(slide, t + dur);
+        g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        osc.connect(g); g.connect(this.ctx.destination);
+        osc.start(t); osc.stop(t + dur + 0.01);
+      }
+      select() { this.noiseBurst(0.04, 2400, 0.18); }
+      fly() { this.noiseBurst(0.11, 1400, 0.24); }
+      shuffle() { for (let i = 0; i < 6; i++) this.noiseBurst(0.04, 1800 + i * 160, 0.16, i * 0.065); }
+      gotCard() { this.tone(523, 0.08, 'square', 0.1); this.tone(659, 0.11, 'square', 0.11, null, 0.07); }
+      goFish() { this.tone(360, 0.12, 'triangle', 0.11, 210); }
+      book() { [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.1, 'square', 0.12, null, i * 0.06)); }
+      countdown(go) { this.tone(go ? 880 : 440, go ? 0.2 : 0.1, 'square', 0.13); }
+      win() { [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.15, 'square', 0.14, null, i * 0.09)); }
+    }
+    const sfx = new FishAudio();
+
+    function build52Deck() {
+      const deck = [];
+      for (const r of RANKS) {
+        for (const s of SUITS) {
+          deck.push({ rank: r, suit: s.sym, color: s.color });
+        }
+      }
+      for (let i = deck.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [deck[i], deck[j]] = [deck[j], deck[i]];
+      }
+      return deck;
+    }
+
+    const RANK_ANIMALS = {
+      'A': '🦁', '2': '🐰', '3': '🐼', '4': '🦊', '5': '🐸',
+      '6': '🐧', '7': '🐨', '8': '🐙', '9': '🐶', '10': '🐱',
+      'J': '🐵', 'Q': '🦄', 'K': '🐯'
+    };
+    function getCardArt(c) {
+      return RANK_ANIMALS[c.rank] || c.suit;
+    }
+
+    function sortHand(hand) {
+      hand.sort((a, b) => RANKS.indexOf(a.rank) - RANKS.indexOf(b.rank));
+    }
+
+    function checkBooks(player) {
+      const counts = {};
+      player.hand.forEach(c => { counts[c.rank] = (counts[c.rank] || 0) + 1; });
+      const newBooks = [];
+      for (const r in counts) {
+        if (counts[r] === 4) {
+          player.hand = player.hand.filter(c => c.rank !== r);
+          player.books.push(r);
+          newBooks.push(r);
+        }
+      }
+      return newBooks;
+    }
+
+    let state = {
+      onlineMode: false,
+      mySeat: 0,
+      players: [], // { seat, name, isBot, avatar, hand: [], books: [] }
+      deck: [],
+      turn: 0,
+      selectedRank: null,
+      busy: false,
+      gameOver: false
+    };
+    let net = { ws: null, roomCode: null, isHost: false, mySeat: 0 };
+
+    function spawnBookBubbles() {
+      const layer = document.getElementById('bubbleLayer');
+      if (!layer) return;
+      for (let i = 0; i < 24; i++) {
+        setTimeout(() => {
+          const b = document.createElement('div');
+          b.className = 'ocean-bubble';
+          const size = 10 + Math.random() * 20;
+          b.style.width = size + 'px';
+          b.style.height = size + 'px';
+          b.style.left = (5 + Math.random() * 90) + '%';
+          const dur = 2.6 + Math.random() * 1.8;
+          b.style.animationDuration = dur + 's';
+          layer.appendChild(b);
+          setTimeout(() => b.remove(), dur * 1000 + 100);
+        }, i * 55);
+      }
+    }
+
+    function showFlash(txt) {
+      const el = document.getElementById('pairFlash');
+      el.textContent = txt; el.classList.add('show');
+      setTimeout(() => el.classList.remove('show'), 1700);
+    }
+
+    function getSeatRole(seatIdx) {
+      return (seatIdx - state.mySeat + 4) % 4;
+    }
+
+    function getSeatRect(seatIdx) {
+      const role = getSeatRole(seatIdx);
+      if (role === 0) return document.getElementById('myCards').getBoundingClientRect();
+      if (role === 1) return document.getElementById('badgeLeft').getBoundingClientRect();
+      if (role === 2) return document.getElementById('badgeTop').getBoundingClientRect();
+      return document.getElementById('badgeRight').getBoundingClientRect();
+    }
+
+    function animateFlyingCard(fromRect, toRect, showFace, card, onDone) {
+      const el = document.createElement('div');
+      el.className = 'flying-card' + (showFace && card ? (' face-up ' + (card.color === 'red' ? 'red' : '')) : '');
+      if (showFace && card) {
+        el.innerHTML = `<div style="font-family:'Press Start 2P',monospace;font-size:10px;">${card.rank}</div><div style="font-size:22px;">${getCardArt(card)}</div>`;
+      } else {
+        el.textContent = '🐟';
+      }
+      el.style.left = (fromRect.left + fromRect.width / 2 - 28) + 'px';
+      el.style.top = (fromRect.top + fromRect.height / 2 - 41) + 'px';
+      document.body.appendChild(el);
+      sfx.fly();
+
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          el.style.left = (toRect.left + toRect.width / 2 - 28) + 'px';
+          el.style.top = (toRect.top + toRect.height / 2 - 41) + 'px';
+          el.style.transform = 'scale(1.1) rotate(5deg)';
+        });
+      });
+
+      setTimeout(() => {
+        el.remove();
+        onDone();
+      }, 490);
+    }
+
+    function isMyTurn() {
+      if (state.gameOver || state.busy || window.__GAME_PAUSED) return false;
+      const p = state.players[state.turn];
+      if (!p) return false;
+      return state.onlineMode ? (!p.isBot && p.seat === state.mySeat) : !p.isBot;
+    }
+
+    function startMatch(onlineSeats = null, deckOverride = null) {
+      state.onlineMode = !!onlineSeats;
+      state.gameOver = false;
+      state.busy = true;
+      state.selectedRank = null;
+      document.getElementById('winnerModal').classList.remove('open');
+
+      if (onlineSeats) {
+        state.mySeat = net.mySeat;
+        state.players = onlineSeats.map((s, i) => ({
+          seat: s.seat, name: s.nick, isBot: !!s.isBot, avatar: AVATARS[i % 4], hand: [], books: []
+        }));
+        while (state.players.length < 4) {
+          const s = state.players.length;
+          state.players.push({ seat: s, name: `FISH BOT ${s}`, isBot: true, avatar: AVATARS[s % 4], hand: [], books: [] });
+        }
+      } else {
+        state.mySeat = 0;
+        state.players = [
+          { seat: 0, name: 'YOU', isBot: false, avatar: AVATARS[0], hand: [], books: [] },
+          { seat: 1, name: 'FISH BOT 1', isBot: true, avatar: AVATARS[1], hand: [], books: [] },
+          { seat: 2, name: 'FISH BOT 2', isBot: true, avatar: AVATARS[2], hand: [], books: [] },
+          { seat: 3, name: 'FISH BOT 3', isBot: true, avatar: AVATARS[3], hand: [], books: [] }
+        ];
+      }
+
+      state.deck = (deckOverride || build52Deck()).slice();
+      state.turn = 0;
+      document.getElementById('modeBadge').textContent = state.onlineMode ? 'ONLINE 4P • 52 CARDS' : '4P VS BOTS • 52 CARDS';
+      renderTable();
+
+      // Opening Center Shuffle & 5-Card Deal Animation!
+      const topEl = document.getElementById('deckTopCard');
+      document.getElementById('deckCnt').textContent = '52';
+      document.getElementById('choosingMsg').textContent = 'Shuffling 52 cards...';
+      sfx.shuffle();
+
+      let tick = 0;
+      const shufInt = setInterval(() => {
+        tick++;
+        topEl.style.transform = tick % 2 === 0 ? 'translate(12px,-4px) rotate(8deg)' : 'translate(-10px,4px) rotate(-8deg)';
+        if (tick >= 6) {
+          clearInterval(shufInt);
+          topEl.style.transform = '';
+          document.getElementById('choosingMsg').textContent = 'Dealing 5 cards each...';
+          const deckRect = document.getElementById('deckStack').getBoundingClientRect();
+
+          for (let w = 0; w < 5; w++) {
+            setTimeout(() => {
+              sfx.fly();
+              for (let s = 0; s < 4; s++) {
+                const toRect = getSeatRect(s);
+                const fc = document.createElement('div');
+                fc.className = 'flying-card';
+                fc.textContent = '🐟';
+                fc.style.left = (deckRect.left + 3) + 'px';
+                fc.style.top = (deckRect.top + 3) + 'px';
+                document.body.appendChild(fc);
+                requestAnimationFrame(() => {
+                  requestAnimationFrame(() => {
+                    fc.style.left = (toRect.left + toRect.width / 2 - 28) + 'px';
+                    fc.style.top = (toRect.top + toRect.height / 2 - 41) + 'px';
+                  });
+                });
+                setTimeout(() => fc.remove(), 460);
+              }
+            }, w * 120);
+          }
+
+          setTimeout(() => {
+            for (let w = 0; w < 5; w++) {
+              for (let s = 0; s < 4; s++) {
+                state.players[s].hand.push(state.deck.pop());
+              }
+            }
+            state.players.forEach(p => { sortHand(p.hand); checkBooks(p); });
+            state.busy = false;
+            renderTable();
+            maybeTriggerBot();
+          }, 1050);
+        }
+      }, 90);
+    }
+
+    function applyHandSizing(count) {
+      const el = document.getElementById('myCards');
+      if (!el) return;
+      const n = Math.max(1, count);
+      const availW = Math.min(680, window.innerWidth - 20);
+      const overlapRatio = n > 14 ? 0.52 : (n > 10 ? 0.42 : (n > 7 ? 0.30 : 0.22));
+      const cw = Math.max(30, Math.min(60, Math.floor(availW / (1 + (n - 1) * (1 - overlapRatio)))));
+      const ch = Math.round(cw * 1.44);
+      const ml = -Math.round(cw * overlapRatio);
+      const fsRank = Math.max(7, Math.round(cw * 0.17));
+      const fsArt = Math.max(13, Math.round(cw * 0.38));
+      const fsBot = Math.max(6, Math.round(cw * 0.13));
+      el.style.setProperty('--cw', cw + 'px');
+      el.style.setProperty('--ch', ch + 'px');
+      el.style.setProperty('--ml', ml + 'px');
+      el.style.setProperty('--fs-rank', fsRank + 'px');
+      el.style.setProperty('--fs-art', fsArt + 'px');
+      el.style.setProperty('--fs-bot', fsBot + 'px');
+    }
+
+    function renderTable() {
+      const canAsk = isMyTurn();
+      const currP = state.players[state.turn];
+      document.getElementById('deckCnt').textContent = state.deck.length;
+      document.getElementById('deckStack').style.opacity = state.deck.length > 0 ? '1' : '0.3';
+
+      if (state.gameOver) {
+        document.getElementById('choosingMsg').textContent = 'Game Over!';
+      } else if (canAsk) {
+        document.getElementById('choosingMsg').innerHTML = state.selectedRank
+          ? `Asking <span class="neon-card-txt">${state.selectedRank} ${RANK_ANIMALS[state.selectedRank] || ''}</span> — Tap any Player!`
+          : `Your Turn! Tap one of <span style="color:#ffd036;">YOUR CARDS</span>`;
+      } else {
+        document.getElementById('choosingMsg').innerHTML = `<span style="color:#ffd036;">${currP.name}</span> is thinking...`;
+      }
+
+      const seatCfgs = [
+        { role: 0, badge: 'badgeBottom', ava: 'avaBottom', name: 'nameBottom', books: 'booksBottom' },
+        { role: 1, wrap: 'seatLeft', badge: 'badgeLeft', ava: 'avaLeft', name: 'nameLeft', books: 'booksLeft', cards: 'leftCards', cls: 'side-back' },
+        { role: 2, wrap: 'seatTop', badge: 'badgeTop', ava: 'avaTop', name: 'nameTop', books: 'booksTop', cards: 'topCards', cls: 'mini-back' },
+        { role: 3, wrap: 'seatRight', badge: 'badgeRight', ava: 'avaRight', name: 'nameRight', books: 'booksRight', cards: 'rightCards', cls: 'side-back' }
+      ];
+
+      seatCfgs.forEach(cfg => {
+        const sIdx = (state.mySeat + cfg.role) % 4;
+        const p = state.players[sIdx];
+        const b = document.getElementById(cfg.badge);
+        b.classList.toggle('active', sIdx === state.turn && !state.gameOver);
+        const askable = canAsk && cfg.role !== 0 && !!state.selectedRank && p.hand.length > 0;
+        b.classList.toggle('askable', askable);
+
+        const askHandler = askable ? (ev) => {
+          ev.stopPropagation();
+          const rank = state.selectedRank;
+          state.selectedRank = null;
+          if (state.onlineMode) sendWS({ type: 'FISH_ASK', targetSeat: sIdx, rank });
+          else executeAsk(sIdx, rank);
+        } : null;
+        b.onclick = askHandler;
+        if (cfg.wrap) {
+          const w = document.getElementById(cfg.wrap);
+          w.classList.toggle('askable', askable);
+          w.onclick = askHandler;
+        }
+
+        document.getElementById(cfg.ava).textContent = p.avatar;
+        document.getElementById(cfg.name).textContent = p.name;
+        document.getElementById(cfg.books).textContent = `📚 ${p.books.length}`;
+
+        if (cfg.cards) {
+          document.getElementById(cfg.cards).innerHTML = p.hand.map(() => `<div class="${cfg.cls}">🐟</div>`).join('');
+        }
+      });
+
+      const me = state.players[state.mySeat];
+      applyHandSizing(me ? me.hand.length : 5);
+      document.getElementById('myCards').innerHTML = me.hand.map(c => {
+        const sel = (canAsk && state.selectedRank === c.rank) ? 'selected-rank' : '';
+        return `<div class="p-card ${c.color === 'red' ? 'red' : ''} ${sel}" data-rank="${c.rank}">
+          <div class="c-top"><span class="c-rank">${c.rank}</span><span class="c-pip">${c.suit}</span></div>
+          <div class="c-art">${getCardArt(c)}</div>
+          <div class="c-bot">${c.rank}${c.suit}</div>
+        </div>`;
+      }).join('');
+
+      if (canAsk) {
+        document.querySelectorAll('#myCards .p-card').forEach(el => {
+          el.addEventListener('click', () => {
+            state.selectedRank = el.dataset.rank;
+            sfx.select();
+            renderTable();
+          });
+        });
+      }
+    }
+
+    function checkEndgame() {
+      const emptyHand = state.players.some(p => p.hand.length === 0);
+      if (state.deck.length === 0 || emptyHand) {
+        state.gameOver = true;
+        const sorted = state.players.slice().sort((a, b) => b.books.length - a.books.length);
+        const top = sorted[0];
+        sfx.win();
+        setTimeout(() => {
+          document.getElementById('winnerTitle').textContent = `${top.name} WINS!`;
+          document.getElementById('winnerSub').innerHTML = sorted.map(p => `${p.avatar} ${p.name}: <b>${p.books.length} Books</b>`).join('<br/>');
+          document.getElementById('winnerModal').classList.add('open');
+        }, 850);
+        return true;
+      }
+      return false;
+    }
+
+    function executeAsk(targetSeat, rank) {
+      if (state.gameOver || state.busy) return;
+      state.busy = true;
+      const asker = state.players[state.turn];
+      const target = state.players[targetSeat];
+      document.getElementById('choosingMsg').innerHTML = `<span style="color:#ffd036;">${asker.name}</span> asked <span style="color:#7dd3fc;">${target.name}</span> for <span class="neon-card-txt">${rank} ${RANK_ANIMALS[rank] || ''}</span>!`;
+
+      const matching = target.hand.filter(c => c.rank === rank);
+      if (matching.length > 0) {
+        // Transfer all matching cards!
+        const fromRect = getSeatRect(targetSeat);
+        const toRect = getSeatRect(state.turn);
+        const showFace = (asker.seat === state.mySeat || target.seat === state.mySeat);
+
+        animateFlyingCard(fromRect, toRect, showFace, matching[0], () => {
+          target.hand = target.hand.filter(c => c.rank !== rank);
+          asker.hand.push(...matching);
+          sortHand(asker.hand);
+          sfx.gotCard();
+          showFlash(`${asker.name} GOT ${matching.length}× ${rank}! EXTRA TURN!`);
+
+          const newBooks = checkBooks(asker);
+          if (newBooks.length > 0) {
+            sfx.book();
+            spawnBookBubbles();
+            showFlash(`📚 ${asker.name} COMPLETED BOOK OF ${newBooks[0]}s!`);
+          }
+
+          renderTable();
+          if (checkEndgame()) return;
+
+          setTimeout(() => {
+            state.busy = false;
+            renderTable();
+            maybeTriggerBot();
+          }, 800);
+        });
+      } else {
+        // GO FISH! Draw from middle deck!
+        sfx.goFish();
+        showFlash(`🐟 ${target.name}: "GO FISH!"`);
+
+        setTimeout(() => {
+          if (state.deck.length === 0) {
+            renderTable();
+            checkEndgame();
+            return;
+          }
+          const drawn = state.deck.pop();
+          const deckRect = document.getElementById('deckStack').getBoundingClientRect();
+          const toRect = getSeatRect(state.turn);
+          const showFace = (asker.seat === state.mySeat);
+
+          animateFlyingCard(deckRect, toRect, showFace, drawn, () => {
+            asker.hand.push(drawn);
+            sortHand(asker.hand);
+            const newBooks = checkBooks(asker);
+            if (newBooks.length > 0) {
+              sfx.book();
+              spawnBookBubbles();
+              showFlash(`📚 ${asker.name} BOOK OF ${newBooks[0]}s!`);
+            }
+
+            const luckyCatch = (drawn.rank === rank);
+            if (luckyCatch) {
+              sfx.gotCard();
+              showFlash(`🎯 ${asker.name} DREW ${rank}! ANOTHER TURN!`);
+            }
+
+            renderTable();
+            if (checkEndgame()) return;
+
+            setTimeout(() => {
+              state.busy = false;
+              if (!luckyCatch) state.turn = (state.turn + 1) % 4;
+              renderTable();
+              maybeTriggerBot();
+            }, 750);
+          });
+        }, 650);
+      }
+    }
+
+    function maybeTriggerBot() {
+      if (state.gameOver || state.busy) return;
+      const p = state.players[state.turn];
+      if (!p || !p.isBot) return;
+      if (state.onlineMode && !net.isHost) return;
+
+      setTimeout(() => {
+        if (window.__GAME_PAUSED) { maybeTriggerBot(); return; }
+        if (state.gameOver || state.busy || state.players[state.turn]?.seat !== p.seat) return;
+        if (p.hand.length === 0) { checkEndgame(); return; }
+
+        const card = p.hand[Math.floor(Math.random() * p.hand.length)];
+        const targets = state.players.filter(o => o.seat !== p.seat && o.hand.length > 0);
+        if (targets.length === 0) { checkEndgame(); return; }
+        const target = targets[Math.floor(Math.random() * targets.length)];
+
+        if (state.onlineMode) sendWS({ type: 'FISH_ASK', targetSeat: target.seat, rank: card.rank });
+        else executeAsk(target.seat, card.rank);
+      }, 1050);
+    }
+
+    // Gate, Countdown & Pause
+    const gateOverlay = document.getElementById('gateOverlay'), gateStartBox = document.getElementById('gateStartBox'), gateCountdownBox = document.getElementById('gateCountdownBox'), countdownNum = document.getElementById('countdownNum');
+
+    function runCountdown(cb) {
+      gateOverlay.classList.add('open'); gateStartBox.style.display = 'none'; gateCountdownBox.style.display = 'block';
+      const steps = ['3', '2', '1', 'GO!']; let i = 0;
+      const nextStep = () => {
+        countdownNum.textContent = steps[i]; countdownNum.style.animation = 'none'; void countdownNum.offsetWidth; countdownNum.style.animation = 'cdPop 0.45s steps(4)';
+        sfx.countdown(steps[i] === 'GO!');
+        i++;
+        if (i < steps.length) setTimeout(nextStep, 600);
+        else setTimeout(() => { gateOverlay.classList.remove('open'); cb(); }, 400);
+      };
+      nextStep();
+    }
+
+    document.getElementById('btnGateOnline').addEventListener('click', () => { gateOverlay.classList.remove('open'); document.getElementById('btnOnline').click(); });
+    document.getElementById('btnGatePlay').addEventListener('click', () => {
+      sfx.init(); runCountdown(() => startMatch(null, null));
+    });
+
+    // Online WS Client
+    function getDefaultServerURL() {
+      if (window.location.protocol === 'http:' || window.location.protocol === 'https:') {
+        const h = window.location.host;
+        if (h && !h.includes('googleusercontent') && !h.includes('about:')) return (window.location.protocol === 'https:' ? 'wss://' : 'ws://') + h;
+      }
+      return '';
+    }
+    function sendWS(obj) { if (net.ws && net.ws.readyState === WebSocket.OPEN) net.ws.send(JSON.stringify(obj)); }
+
+    function connectAndSend(payload) {
+      const url = document.getElementById('inpServer').value.trim(), st = document.getElementById('onlineStatus');
+      if (!url) { st.textContent = 'Paste your Server wss:// URL!'; return; }
+      if (net.ws) try { net.ws.close(); } catch (_) {}
+      st.textContent = 'Connecting...';
+      try {
+        const ws = new WebSocket(url); net.ws = ws;
+        ws.onopen = () => { st.textContent = 'Connected! Joining room...'; sendWS(payload); };
+        ws.onerror = () => { st.textContent = 'Connection failed. Check URL!'; };
+        ws.onmessage = (ev) => {
+          let msg; try { msg = JSON.parse(ev.data); } catch (_) { return; }
+          if (msg.type === 'PAUSE') { setPausedState(true, msg.nick || 'PLAYER', true); return; }
+          if (msg.type === 'RESUME') { setPausedState(false, null, true); return; }
+          if (msg.type === 'ERROR') { st.textContent = 'Error: ' + msg.message; return; }
+          if (msg.type === 'ROOM_UPDATE') {
+            net.roomCode = msg.code;
+            if (typeof msg.yourSeat === 'number') net.mySeat = msg.yourSeat;
+            net.isHost = (net.mySeat === msg.hostSeat);
+            st.textContent = `Room ${msg.code} (${msg.seats.length}/4 players)`;
+            document.getElementById('onlineLobbyList').innerHTML = msg.seats.map(s => `
+              <div class="setup-row"><span>🐟 ${s.nick}</span><span>${s.isBot ? 'BOT' : (s.seat === msg.hostSeat ? 'HOST' : 'READY')}</span></div>
+            `).join('');
+            document.getElementById('btnAddBot').style.display = (net.isHost && msg.seats.length < 4) ? 'inline-flex' : 'none';
+            document.getElementById('btnStartOnline').style.display = (net.isHost && msg.seats.length >= 2) ? 'inline-flex' : 'none';
+          }
+          if (msg.type === 'START_GAME') {
+            document.getElementById('onlineModal').classList.remove('open');
+            runCountdown(() => startMatch(msg.seats, msg.boardData));
+          }
+          if (msg.type === 'FISH_ASK') executeAsk(msg.targetSeat, msg.rank);
+        };
+      } catch (_) { st.textContent = 'Invalid WebSocket URL.'; }
+    }
+
+    const onlineModal = document.getElementById('onlineModal');
+    document.getElementById('btnOnline').addEventListener('click', () => {
+      gateOverlay.classList.remove('open');
+      const def = getDefaultServerURL(), inp = document.getElementById('inpServer');
+      if (def && !inp.value) inp.value = def;
+      onlineModal.classList.add('open');
+    });
+    document.getElementById('btnCloseOnline').addEventListener('click', () => onlineModal.classList.remove('open'));
+    document.getElementById('btnCreateRoom').addEventListener('click', () => connectAndSend({ type: 'CREATE', game: 'gofish', nick: document.getElementById('inpNick').value.trim() || 'FISHER' }));
+    document.getElementById('btnJoinRoom').addEventListener('click', () => {
+      const code = document.getElementById('inpRoom').value.trim().toUpperCase();
+      if (code.length < 4) { document.getElementById('onlineStatus').textContent = 'Enter 4-letter Room Code!'; return; }
+      connectAndSend({ type: 'JOIN', game: 'gofish', nick: document.getElementById('inpNick').value.trim() || 'FISHER', code });
+    });
+    document.getElementById('btnAddBot').addEventListener('click', () => sendWS({ type: 'ADD_BOT' }));
+    document.getElementById('btnStartOnline').addEventListener('click', () => sendWS({ type: 'START_GAME', boardData: build52Deck() }));
+    document.getElementById('btnNewGame').addEventListener('click', () => {
+      gateStartBox.style.display = 'block'; gateCountdownBox.style.display = 'none'; gateOverlay.classList.add('open');
+    });
+    document.getElementById('btnPlayAgain').addEventListener('click', () => {
+      if (state.onlineMode && net.isHost) sendWS({ type: 'START_GAME', boardData: build52Deck() });
+      else runCountdown(() => startMatch(null, null));
+    });
+    document.getElementById('btnSound').addEventListener('click', (e) => { sfx.enabled = !sfx.enabled; e.currentTarget.textContent = sfx.enabled ? '🔊 SFX' : '🔇 MUTE'; });
+
+    // Shared Pause + Main Menu + Online Pause Sync
+    window.__GAME_PAUSED = false;
+    const pauseFab = document.getElementById('pauseFab'), topMenu = document.querySelector('.hud-top');
+    const btnResumeMenu = document.getElementById('btnResumeMenu'), btnMainMenu = document.getElementById('btnMainMenu');
+    const remotePauseBanner = document.getElementById('remotePauseBanner'), remotePauseText = document.getElementById('remotePauseText'), btnRemoteResume = document.getElementById('btnRemoteResume');
+
+    function setPausedState(paused, byName = null, fromNet = false) {
+      window.__GAME_PAUSED = paused;
+      if (paused) {
+        if (fromNet && byName) { remotePauseText.textContent = `PAUSED BY ${byName}`; remotePauseBanner.classList.add('open'); topMenu.classList.remove('menu-open'); }
+        else topMenu.classList.add('menu-open');
+      } else { topMenu.classList.remove('menu-open'); remotePauseBanner.classList.remove('open'); }
+    }
+
+    pauseFab.addEventListener('click', () => {
+      const next = !window.__GAME_PAUSED; setPausedState(next, null, false);
+      if (state.onlineMode) sendWS({ type: next ? 'PAUSE' : 'RESUME' });
+    });
+    btnResumeMenu.addEventListener('click', () => { setPausedState(false, null, false); if (state.onlineMode) sendWS({ type: 'RESUME' }); });
+    btnRemoteResume.addEventListener('click', () => { setPausedState(false, null, false); if (state.onlineMode) sendWS({ type: 'RESUME' }); });
+    btnMainMenu.addEventListener('click', () => { window.location.href = '/'; });
+    topMenu.querySelectorAll('.px-btn').forEach(b => {
+      if (b.id !== 'btnResumeMenu' && b.id !== 'btnSound' && b.id !== 'btnMainMenu') b.addEventListener('click', () => setPausedState(false, null, false));
+    });
+    window.addEventListener('resize', () => { if (state.players.length) renderTable(); });
+  })();
+  </script>
+</body>
+</html>

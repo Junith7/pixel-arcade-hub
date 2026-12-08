@@ -1,0 +1,860 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>RED LIGHT GREEN LIGHT 3D — 10P Survival</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <style>
+    :root {
+      --bg-void: #0d0814;
+      --glass-bg: rgba(18, 12, 30, 0.84);
+      --gold: #ffd036;
+      --text-main: #f9f6ee;
+      --text-dim: #a99ec9;
+    }
+
+    * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: var(--bg-void); color: var(--text-main);
+      font-family: 'Silkscreen', 'Courier New', monospace;
+    }
+
+    #viewport3d { position: fixed; inset: 0; width: 100%; height: 100%; z-index: 1; touch-action: none; }
+
+    .glass-panel {
+      background: var(--glass-bg);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 2px solid rgba(255,255,255,0.2);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.75);
+    }
+
+    .pause-fab {
+      position: fixed; top: 10px; right: 10px; z-index: 45;
+      width: 38px; height: 38px; padding: 0;
+      font-size: 15px; background: rgba(18,13,36,0.9);
+      border: 2px solid #ffd036; color: #ffea8a;
+      box-shadow: 0 4px 14px rgba(0,0,0,0.65);
+      cursor: pointer; display: grid; place-items: center;
+    }
+
+    .hud-top { display: none !important; }
+    .hud-top.menu-open {
+      display: flex !important; position: fixed !important;
+      top: 50% !important; left: 50% !important; transform: translate(-50%, -50%) !important;
+      width: min(92vw, 380px) !important; flex-direction: column !important;
+      align-items: stretch !important; gap: 14px !important; padding: 20px !important;
+      z-index: 55 !important; background: rgba(18,13,36,0.97) !important;
+      border: 3px solid #ffd036 !important;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.92), 0 0 0 9999px rgba(6,4,14,0.72) !important;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-icon { width: 28px; height: 28px; display: grid; place-items: center; background: #ef4444; color: #fff; border: 2px solid #fff; font-size: 16px; }
+    .brand-title { font-family: 'Press Start 2P', monospace; font-size: 10px; color: #ffea8a; }
+    .brand-sub { font-size: 10px; color: var(--text-dim); margin-top: 2px; }
+    .top-btns { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+
+    .px-btn {
+      font-family: 'Silkscreen', monospace; font-weight: 700; font-size: 12px;
+      padding: 9px 12px; background: rgba(44,34,78,0.85); color: var(--text-main);
+      border: 2px solid rgba(180,165,230,0.42); box-shadow: 0 3px 0 #090612;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    }
+    .px-btn.gold { background: linear-gradient(180deg, #ffd75e, #d48e15); color: #211000; border-color: #fff6be; }
+    .px-btn.cyan { background: linear-gradient(180deg, #38bdf8, #156eb8); color: #fff; border-color: #bae6fd; }
+
+    .top-hud {
+      position: fixed; top: 10px; left: 10px; right: 56px; z-index: 10;
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 7px 12px; max-width: 680px; pointer-events: none;
+    }
+    .light-pill {
+      font-family: 'Press Start 2P', monospace; font-size: 10px;
+      padding: 5px 10px; border: 2px solid #fff;
+      background: #16a34a; color: #fff; box-shadow: 0 0 14px rgba(34, 197, 94, 0.7);
+    }
+    .light-pill.red { background: #dc2626; box-shadow: 0 0 18px rgba(239, 68, 68, 0.9); }
+    .stat-txt { font-family: 'Press Start 2P', monospace; font-size: 9px; color: #ffea8a; }
+
+    .run-dock {
+      position: fixed; bottom: 12px; left: 50%; transform: translateX(-50%); z-index: 12;
+      width: min(88vw, 320px);
+    }
+    .run-btn {
+      width: 100%; padding: 15px 16px;
+      font-family: 'Press Start 2P', monospace; font-size: 13px;
+      background: linear-gradient(180deg, #22c55e, #15803d); color: #fff;
+      border: 3px solid #bbf7d0; box-shadow: 0 6px 0 #052e16, 0 10px 24px rgba(0,0,0,0.65);
+      cursor: pointer; touch-action: none;
+    }
+    .run-btn.active { transform: translateY(4px); box-shadow: 0 2px 0 #052e16; background: #16a34a; }
+    .run-btn.dead { background: #7f1d1d; border-color: #fca5a5; opacity: 0.7; pointer-events: none; }
+    .run-btn.safe { background: #0284c7; border-color: #bae6fd; pointer-events: none; }
+    .spec-banner {
+      position: fixed; top: 58px; left: 50%; transform: translateX(-50%); z-index: 14;
+      padding: 7px 14px; font-family: 'Press Start 2P', monospace; font-size: 9px;
+      color: #4ade80; background: rgba(12, 24, 18, 0.92); border: 2px solid #4ade80;
+      display: none; text-align: center;
+    }
+    .spec-banner.show { display: block; }
+
+    .gate-overlay {
+      position: fixed; inset: 0; z-index: 60; background: rgba(6,4,14,0.85); backdrop-filter: blur(10px);
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .gate-overlay.open { display: flex; }
+    .gate-card {
+      width: 100%; max-width: 390px; text-align: center; background: rgba(18,13,36,0.96);
+      border: 3px solid var(--gold); padding: 24px 20px; box-shadow: 0 18px 48px rgba(0,0,0,0.85);
+    }
+    .countdown-num { font-family: 'Press Start 2P', monospace; font-size: 64px; color: #ffea8a; text-shadow: 4px 4px 0 #4d2c00; animation: cdPop 0.5s steps(4); }
+    @keyframes cdPop { 0% { transform: scale(1.6); opacity: 0.4; } 100% { transform: scale(1); opacity: 1; } }
+
+    .remote-pause-banner {
+      position: fixed; inset: 0; z-index: 54; background: rgba(6,4,14,0.72); backdrop-filter: blur(6px);
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .remote-pause-banner.open { display: flex; }
+    .remote-pause-card { text-align: center; background: rgba(18,13,36,0.96); border: 3px solid #ffd036; padding: 22px 24px; max-width: 340px; width: 100%; }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(6,4,12,0.8); backdrop-filter: blur(6px);
+      display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box { width: 100%; max-width: 440px; background: rgba(18,13,36,0.96); border: 3px solid var(--gold); padding: 18px; max-height: 90vh; overflow-y: auto; }
+    .modal-title { font-family: 'Press Start 2P', monospace; font-size: 13px; color: #ffea8a; margin: 0 0 12px 0; }
+    .px-field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 9px; }
+    .px-field label { font-size: 11px; color: var(--text-dim); }
+    .px-input { width: 100%; padding: 7px 9px; background: rgba(8,6,18,0.9); border: 2px solid rgba(255,255,255,0.22); color: #fff; font-family: 'Silkscreen', monospace; font-size: 12px; outline: none; }
+    .online-status { padding: 8px; background: rgba(8,6,18,0.8); border: 2px solid rgba(255,255,255,0.15); font-size: 11px; color: #a5f3fc; margin-top: 8px; min-height: 32px; }
+    .setup-row { display: flex; align-items: center; justify-content: space-between; padding: 6px 9px; background: rgba(38,29,64,0.7); border: 2px solid rgba(255,255,255,0.14); font-size: 11px; margin-top: 5px; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+  <div id="viewport3d"></div>
+
+  <header class="hud-top glass-panel">
+    <div class="brand">
+      <div class="brand-icon">🚦</div>
+      <div>
+        <div class="brand-title">RED LIGHT GREEN LIGHT 3D</div>
+        <div class="brand-sub" id="modeBadge">3D THIRD-PERSON • 10P</div>
+      </div>
+    </div>
+    <div class="top-btns">
+      <button class="px-btn gold" id="btnResumeMenu">▶ RESUME</button>
+      <button class="px-btn" id="btnMainMenu">🏠 MAIN MENU</button>
+      <button class="px-btn cyan" id="btnOnline">🌐 ONLINE (10P)</button>
+      <button class="px-btn" id="btnSound">🔊 SFX</button>
+      <button class="px-btn gold" id="btnNewGame">✦ NEW GAME</button>
+    </div>
+  </header>
+
+  <div class="top-hud glass-panel">
+    <div class="light-pill" id="lightPill">🟢 GREEN</div>
+    <div class="stat-txt" id="aliveStat">ALIVE: 10/10</div>
+    <div class="stat-txt" id="timerStat">⏱ 60s</div>
+  </div>
+
+  <div class="spec-banner" id="specBanner">🏆 YOU CROSSED! WATCHING OTHERS...</div>
+  <div class="run-dock">
+    <button class="run-btn" id="btnRun">🏃 HOLD TO RUN</button>
+  </div>
+
+  <!-- Play Gate & 3-2-1 Countdown -->
+  <div class="gate-overlay open" id="gateOverlay">
+    <div class="gate-card" id="gateStartBox">
+      <div style="font-size:38px; margin-bottom:10px;">🟢🔴👧</div>
+      <h2 class="modal-title" style="margin-bottom:8px;">RED LIGHT GREEN LIGHT 3D</h2>
+      <div style="font-size:12px; color:#a99ec9; margin-bottom:14px;">Third-Person 3D Survival • Unpredictable Red Light!<br/>Hold to Run on Green, Freeze on Red!</div>
+      <button class="px-btn gold" id="btnGatePlay" style="width:100%; justify-content:center; padding:13px; font-family:'Press Start 2P',monospace; font-size:13px;">▶ PLAY</button>
+      <button class="px-btn cyan" id="btnGateOnline" style="width:100%; justify-content:center; margin-top:8px; padding:11px; font-family:'Press Start 2P',monospace; font-size:11px;">🌐 ONLINE (10P)</button>
+    </div>
+    <div class="gate-card" id="gateCountdownBox" style="display:none; background:transparent; border:none; box-shadow:none;">
+      <div class="countdown-num" id="countdownNum">3</div>
+    </div>
+  </div>
+
+  <div class="remote-pause-banner" id="remotePauseBanner">
+    <div class="remote-pause-card">
+      <div style="font-size:32px; margin-bottom:8px;">⏸</div>
+      <div class="modal-title" id="remotePauseText" style="margin-bottom:14px;">PAUSED BY PLAYER</div>
+      <button class="px-btn gold" id="btnRemoteResume" style="width:100%; justify-content:center;">▶ RESUME</button>
+    </div>
+  </div>
+
+  <!-- Online + Bot Lobby Modal (Up to 10 Players!) -->
+  <div class="modal-backdrop" id="onlineModal">
+    <div class="modal-box">
+      <h2 class="modal-title">🌐 ONLINE SURVIVAL (10P)</h2>
+      <div class="px-field">
+        <label for="inpNick">YOUR NICKNAME</label>
+        <input class="px-input" id="inpNick" maxlength="12" value="PLAYER" />
+      </div>
+      <div class="px-field">
+        <label for="inpServer">SERVER URL (AUTO-FILLED ON WEBSITE)</label>
+        <input class="px-input" id="inpServer" placeholder="wss://your-server.onrender.com" />
+      </div>
+      <div style="display:flex; gap:8px; align-items:flex-end;">
+        <div class="px-field" style="flex:1; margin-bottom:0;">
+          <label for="inpRoom">ROOM CODE</label>
+          <input class="px-input" id="inpRoom" maxlength="4" placeholder="ABCD" style="text-transform:uppercase;" />
+        </div>
+        <button class="px-btn cyan" id="btnJoinRoom">JOIN</button>
+        <button class="px-btn gold" id="btnCreateRoom">CREATE</button>
+      </div>
+      <div class="online-status" id="onlineStatus">Up to 10 players + Bots! Create or Join a room.</div>
+      <div id="onlineLobbyList"></div>
+      <div class="modal-actions">
+        <button class="px-btn cyan" id="btnAddBot" style="display:none;">🤖 + ADD BOT</button>
+        <button class="px-btn" id="btnCloseOnline">CLOSE</button>
+        <button class="px-btn gold" id="btnStartOnline" style="display:none;">START MATCH ▶</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Result Modal -->
+  <div class="modal-backdrop" id="winnerModal">
+    <div class="modal-box" style="text-align:center;">
+      <div style="font-size:42px; margin-bottom:8px;" id="resEmoji">🏆</div>
+      <h2 class="modal-title" id="winnerTitle">YOU SURVIVED!</h2>
+      <div style="font-size:12px; color:#a99ec9; margin-bottom:14px;" id="winnerSub">Crossed the finish line!</div>
+      <div class="modal-actions" style="justify-content:center;">
+        <button class="px-btn gold" id="btnPlayAgain">PLAY AGAIN ▶</button>
+      </div>
+    </div>
+  </div>
+
+  <button class="pause-fab" id="pauseFab" title="Menu / Pause">⏸</button>
+
+  <script>
+  (() => {
+    'use strict';
+
+    class SquidAudio {
+      constructor() { this.ctx = null; this.enabled = true; this.noiseBuf = null; }
+      init() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) {
+            this.ctx = new AC();
+            const sr = this.ctx.sampleRate;
+            const buf = this.ctx.createBuffer(1, sr * 0.5, sr);
+            const d = buf.getChannelData(0);
+            for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+            this.noiseBuf = buf;
+          }
+        }
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+      }
+      tone(freq, dur, type = 'square', vol = 0.1, slide = null, delay = 0) {
+        if (!this.enabled) return;
+        this.init(); if (!this.ctx) return;
+        const t = this.ctx.currentTime + delay, osc = this.ctx.createOscillator(), g = this.ctx.createGain();
+        osc.type = type; osc.frequency.setValueAtTime(freq, t);
+        if (slide) osc.frequency.exponentialRampToValueAtTime(slide, t + dur);
+        g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        osc.connect(g); g.connect(this.ctx.destination);
+        osc.start(t); osc.stop(t + dur + 0.01);
+      }
+      greenChime() { this.tone(523, 0.09, 'triangle', 0.11); this.tone(659, 0.12, 'triangle', 0.11, null, 0.09); }
+      redTurn() { this.tone(240, 0.22, 'sawtooth', 0.14, 140); }
+      gunshot() {
+        if (!this.enabled) return;
+        this.init(); if (!this.ctx) return;
+        const t = this.ctx.currentTime;
+        if (this.noiseBuf) {
+          const src = this.ctx.createBufferSource(); src.buffer = this.noiseBuf;
+          const flt = this.ctx.createBiquadFilter(); flt.type = 'lowpass'; flt.frequency.setValueAtTime(3200, t); flt.frequency.exponentialRampToValueAtTime(220, t + 0.28);
+          const g = this.ctx.createGain(); g.gain.setValueAtTime(0.42, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.3);
+          src.connect(flt); flt.connect(g); g.connect(this.ctx.destination);
+          src.start(t); src.stop(t + 0.32);
+        }
+        this.tone(110, 0.22, 'sawtooth', 0.22, 38);
+      }
+      countdown(go) { this.tone(go ? 880 : 440, go ? 0.2 : 0.1, 'square', 0.13); }
+      win() { [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.15, 'square', 0.14, null, i * 0.09)); }
+    }
+    const sfx = new SquidAudio();
+
+    // Three.js 3D Arena
+    const container = document.getElementById('viewport3d');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x87ceeb);
+    scene.fog = new THREE.Fog(0xd8b48a, 35, 115);
+
+    const camera = new THREE.PerspectiveCamera(64, window.innerWidth / window.innerHeight, 0.1, 160);
+    const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    container.appendChild(renderer.domElement);
+
+    scene.add(new THREE.HemisphereLight(0xfff7ed, 0x92400e, 0.85));
+    const sun = new THREE.DirectionalLight(0xfffbeb, 1.15);
+    sun.position.set(14, 32, 12); sun.castShadow = true;
+    sun.shadow.camera.left = -25; sun.shadow.camera.right = 25;
+    sun.shadow.camera.top = 50; sun.shadow.camera.bottom = -50;
+    scene.add(sun);
+
+    // Track: Z = +28 (Start) -> Z = -28 (Finish Line), Doll at Z = -34
+    const TRACK_START_Z = 28;
+    const TRACK_END_Z = -28;
+    const sand = new THREE.Mesh(
+      new THREE.PlaneGeometry(36, 86),
+      new THREE.MeshStandardMaterial({ color: 0xd6b07c, roughness: 0.92 })
+    );
+    sand.rotation.x = -Math.PI / 2; sand.receiveShadow = true;
+    scene.add(sand);
+
+    // Painted Stadium Walls
+    const wallMat = new THREE.MeshStandardMaterial({ color: 0x3b2f2f, roughness: 0.8 });
+    const leftWall = new THREE.Mesh(new THREE.BoxGeometry(1.5, 9, 86), wallMat); leftWall.position.set(-18, 4.5, 0);
+    const rightWall = new THREE.Mesh(new THREE.BoxGeometry(1.5, 9, 86), wallMat); rightWall.position.set(18, 4.5, 0);
+    const backWall = new THREE.Mesh(new THREE.BoxGeometry(38, 12, 1.5), new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.85 }));
+    backWall.position.set(0, 6, -42);
+    scene.add(leftWall, rightWall, backWall);
+
+    // Finish & Start Lines
+    const finishLine = new THREE.Mesh(new THREE.BoxGeometry(34, 0.04, 0.7), new THREE.MeshBasicMaterial({ color: 0xdc2626 }));
+    finishLine.position.set(0, 0.02, TRACK_END_Z);
+    const startLine = new THREE.Mesh(new THREE.BoxGeometry(34, 0.04, 0.5), new THREE.MeshBasicMaterial({ color: 0xffffff }));
+    startLine.position.set(0, 0.02, TRACK_START_Z);
+    scene.add(finishLine, startLine);
+
+    // Giant 3D Doll at Z = -34
+    const dollGroup = new THREE.Group();
+    dollGroup.position.set(0, 0, -34);
+    const dollDress = new THREE.Mesh(new THREE.ConeGeometry(2.3, 5.4, 14), new THREE.MeshStandardMaterial({ color: 0xea580c, roughness: 0.55 }));
+    dollDress.position.y = 3.2; dollDress.castShadow = true;
+    const dollShirt = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.35, 2.2, 12), new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.5 }));
+    dollShirt.position.y = 6.2; dollShirt.castShadow = true;
+    const dollHeadGroup = new THREE.Group();
+    dollHeadGroup.position.y = 8.4;
+    const dollHead = new THREE.Mesh(new THREE.SphereGeometry(1.35, 16, 16), new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.5 }));
+    dollHead.castShadow = true;
+    const hairMat = new THREE.MeshStandardMaterial({ color: 0x1e1b2e, roughness: 0.7 });
+    const hairBack = new THREE.Mesh(new THREE.SphereGeometry(1.4, 14, 14, 0, Math.PI * 2, 0, Math.PI * 0.58), hairMat);
+    hairBack.rotation.x = -0.3;
+    const pigL = new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 10), hairMat); pigL.position.set(-1.55, 0.1, -0.2);
+    const pigR = new THREE.Mesh(new THREE.SphereGeometry(0.55, 10, 10), hairMat); pigR.position.set(1.55, 0.1, -0.2);
+    const eyeMat = new THREE.MeshBasicMaterial({ color: 0x111827 });
+    const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 8), eyeMat); eyeL.position.set(-0.48, 0.15, 1.22);
+    const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 8), eyeMat); eyeR.position.set(0.48, 0.15, 1.22);
+    dollHeadGroup.add(dollHead, hairBack, pigL, pigR, eyeL, eyeR);
+    dollGroup.add(dollDress, dollShirt, dollHeadGroup);
+    scene.add(dollGroup);
+
+    const playersGroup = new THREE.Group();
+    const fxGroup = new THREE.Group();
+    scene.add(playersGroup, fxGroup);
+
+    // Build Articulated Humanoid 3D Character
+    function createHumanMesh(isMe) {
+      const g = new THREE.Group();
+      const suitMat = new THREE.MeshStandardMaterial({ color: isMe ? 0x10b981 : 0x0d9488, roughness: 0.55 });
+      const skinMat = new THREE.MeshStandardMaterial({ color: 0xfde68a, roughness: 0.55 });
+      const hairM = new THREE.MeshStandardMaterial({ color: 0x1f2937, roughness: 0.7 });
+      const shoeMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.6 });
+
+      // Legs (hip pivots at y = 0.95)
+      const legGeo = new THREE.CylinderGeometry(0.14, 0.12, 0.9, 8);
+      const legLPivot = new THREE.Group(); legLPivot.position.set(-0.2, 0.95, 0);
+      const legL = new THREE.Mesh(legGeo, suitMat); legL.position.y = -0.45; legL.castShadow = true;
+      const shoeL = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.14, 0.34), shoeMat); shoeL.position.set(0, -0.9, -0.05);
+      legLPivot.add(legL, shoeL);
+
+      const legRPivot = new THREE.Group(); legRPivot.position.set(0.2, 0.95, 0);
+      const legR = new THREE.Mesh(legGeo, suitMat); legR.position.y = -0.45; legR.castShadow = true;
+      const shoeR = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.14, 0.34), shoeMat); shoeR.position.set(0, -0.9, -0.05);
+      legRPivot.add(legR, shoeR);
+
+      // Torso
+      const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.28, 0.95, 10), suitMat);
+      torso.position.y = 1.42; torso.castShadow = true;
+      if (isMe) {
+        const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.15, 0.58), new THREE.MeshBasicMaterial({ color: 0xffd036 }));
+        stripe.position.y = 1.5; g.add(stripe);
+      }
+
+      // Arms (shoulder pivots at y = 1.82)
+      const armGeo = new THREE.CylinderGeometry(0.1, 0.09, 0.78, 8);
+      const armLPivot = new THREE.Group(); armLPivot.position.set(-0.42, 1.82, 0);
+      const armL = new THREE.Mesh(armGeo, suitMat); armL.position.y = -0.36; armL.castShadow = true;
+      const handL = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 8), skinMat); handL.position.y = -0.78;
+      armLPivot.add(armL, handL);
+
+      const armRPivot = new THREE.Group(); armRPivot.position.set(0.42, 1.82, 0);
+      const armR = new THREE.Mesh(armGeo, suitMat); armR.position.y = -0.36; armR.castShadow = true;
+      const handR = new THREE.Mesh(new THREE.SphereGeometry(0.1, 8, 8), skinMat); handR.position.y = -0.78;
+      armRPivot.add(armR, handR);
+
+      // Head
+      const head = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 12), skinMat);
+      head.position.y = 2.18; head.castShadow = true;
+      const hair = new THREE.Mesh(new THREE.SphereGeometry(0.29, 10, 10, 0, Math.PI * 2, 0, Math.PI * 0.52), hairM);
+      hair.position.y = 2.22;
+
+      g.add(legLPivot, legRPivot, torso, armLPivot, armRPivot, head, hair);
+      g.userData = { legLPivot, legRPivot, armLPivot, armRPivot };
+      return g;
+    }
+
+    let state = {
+      onlineMode: false,
+      mySeat: 0,
+      players: [],
+      light: 'GREEN',
+      redGraceUntil: 0,
+      nextLightAt: 0,
+      timeLeft: 60,
+      gameOver: false,
+      holdingRun: false,
+      bloodDrops: [],
+      lasers: [],
+      shake: 0
+    };
+    let net = { ws: null, roomCode: null, isHost: false, mySeat: 0 };
+
+    function randomGreenDuration() {
+      // Completely unpredictable: fake-outs (650ms) up to long runs (4600ms)!
+      const r = Math.random();
+      if (r < 0.28) return 650 + Math.random() * 500;
+      if (r < 0.68) return 1300 + Math.random() * 1400;
+      return 2800 + Math.random() * 1800;
+    }
+    function randomRedDuration() {
+      return 1100 + Math.random() * 2300;
+    }
+
+    function startMatch(onlineSeats = null) {
+      while (playersGroup.children.length > 0) playersGroup.remove(playersGroup.children[0]);
+      while (fxGroup.children.length > 0) fxGroup.remove(fxGroup.children[0]);
+
+      state.onlineMode = !!onlineSeats;
+      state.light = 'GREEN';
+      state.timeLeft = 60;
+      state.gameOver = false;
+      state.holdingRun = false;
+      state.bloodDrops = [];
+      state.lasers = [];
+      state.shake = 0;
+      state.nextLightAt = performance.now() + randomGreenDuration();
+      dollHeadGroup.rotation.y = Math.PI; // Facing away on Green!
+      eyeMat.color.setHex(0x111827);
+
+      document.getElementById('winnerModal').classList.remove('open');
+      document.getElementById('btnRun').classList.remove('dead', 'active', 'safe');
+      document.getElementById('btnRun').textContent = '🏃 HOLD TO RUN';
+      document.getElementById('specBanner').classList.remove('show');
+
+      const count = onlineSeats ? onlineSeats.length : 10;
+      state.mySeat = onlineSeats ? net.mySeat : 0;
+
+      state.players = Array.from({ length: count }, (_, i) => {
+        const s = onlineSeats ? onlineSeats[i] : { seat: i, nick: i === 0 ? 'YOU' : `P-${String(i).padStart(3, '0')}`, isBot: i !== 0 };
+        // Arrange lanes so mySeat is centered at x = 0 for a true Third-Person view
+        const visualIdx = (i - state.mySeat + count) % count;
+        const centeredIdx = (visualIdx + Math.floor(count / 2)) % count;
+        const laneX = -11 + (centeredIdx / Math.max(1, count - 1)) * 22;
+        const mesh = createHumanMesh(s.seat === state.mySeat);
+        mesh.position.set(laneX, 0, TRACK_START_Z);
+        playersGroup.add(mesh);
+        return {
+          seat: s.seat, name: s.nick, isBot: !!s.isBot,
+          progress: 0, alive: true, finished: false, running: false,
+          laneX, animT: Math.random() * 10, mesh
+        };
+      });
+
+      document.getElementById('modeBadge').textContent = state.onlineMode ? `ONLINE ${count}P • 3D` : '3D THIRD-PERSON • 10P';
+      updateHUD();
+      sfx.greenChime();
+    }
+
+    function updateHUD() {
+      const pill = document.getElementById('lightPill');
+      pill.textContent = state.light === 'GREEN' ? '🟢 GREEN' : '🔴 RED';
+      pill.classList.toggle('red', state.light === 'RED');
+      const alive = state.players.filter(p => p.alive).length;
+      document.getElementById('aliveStat').textContent = `ALIVE: ${alive}/${state.players.length}`;
+      document.getElementById('timerStat').textContent = `⏱ ${Math.max(0, Math.ceil(state.timeLeft))}s`;
+    }
+
+    function eliminatePlayer(p) {
+      if (!p.alive || p.finished) return;
+      p.alive = false;
+      p.running = false;
+      sfx.gunshot();
+      state.shake = 0.55;
+
+      // Fall flat on sand
+      p.mesh.rotation.x = -Math.PI / 2;
+      p.mesh.position.y = 0.25;
+
+      // 3D Red Laser Beams from Doll's eyes
+      const startL = new THREE.Vector3(-0.5, 8.5, -33);
+      const startR = new THREE.Vector3(0.5, 8.5, -33);
+      const end = new THREE.Vector3(p.mesh.position.x, 1.2, p.mesh.position.z);
+      [startL, startR].forEach(st => {
+        const geo = new THREE.BufferGeometry().setFromPoints([st, end]);
+        const line = new THREE.Line(geo, new THREE.LineBasicMaterial({ color: 0xff0033 }));
+        fxGroup.add(line);
+        state.lasers.push({ mesh: line, life: 1 });
+      });
+
+      // 3D Blood Pool on Sand
+      const pool = new THREE.Mesh(
+        new THREE.CircleGeometry(1.15, 14),
+        new THREE.MeshBasicMaterial({ color: 0x991b1b, transparent: true, opacity: 0.88 })
+      );
+      pool.rotation.x = -Math.PI / 2;
+      pool.position.set(p.mesh.position.x, 0.03, p.mesh.position.z);
+      fxGroup.add(pool);
+
+      // 3D Gore Blood Droplets
+      const dropGeo = new THREE.SphereGeometry(0.11, 6, 6);
+      const dropMat = new THREE.MeshBasicMaterial({ color: 0xdc2626 });
+      for (let i = 0; i < 24; i++) {
+        const d = new THREE.Mesh(dropGeo, dropMat);
+        d.position.set(p.mesh.position.x, 1.1, p.mesh.position.z);
+        fxGroup.add(d);
+        state.bloodDrops.push({
+          mesh: d,
+          vx: (Math.random() - 0.5) * 0.26,
+          vy: 0.08 + Math.random() * 0.22,
+          vz: (Math.random() - 0.5) * 0.26,
+          life: 1
+        });
+      }
+
+      if (p.seat === state.mySeat) document.getElementById('btnRun').classList.add('dead');
+      updateHUD();
+      checkMatchEnd();
+    }
+
+    function checkMatchEnd() {
+      if (state.gameOver) return;
+      const me = state.players[state.mySeat];
+      if (!me) return;
+      const aliveNotFinished = state.players.filter(p => p.alive && !p.finished);
+      const survivors = state.players.filter(p => p.finished);
+
+      if (me.finished && !document.getElementById('specBanner').classList.contains('show')) {
+        document.getElementById('specBanner').classList.add('show');
+        const btn = document.getElementById('btnRun');
+        btn.classList.add('safe');
+        btn.classList.remove('active');
+        btn.textContent = '🏆 SAFE! WATCHING...';
+        state.holdingRun = false;
+        sfx.win();
+      }
+
+      if (!me.alive) {
+        state.gameOver = true;
+        setTimeout(() => {
+          document.getElementById('resEmoji').textContent = '💀🩸';
+          document.getElementById('winnerTitle').textContent = 'ELIMINATED!';
+          document.getElementById('winnerSub').textContent = `Moved on Red Light! (${survivors.length} survived)`;
+          document.getElementById('winnerModal').classList.add('open');
+        }, 1200);
+        return;
+      }
+
+      if (aliveNotFinished.length === 0 || state.timeLeft <= 0) {
+        state.gameOver = true;
+        document.getElementById('specBanner').classList.remove('show');
+        const won = me.finished;
+        if (won) sfx.win();
+        setTimeout(() => {
+          document.getElementById('resEmoji').textContent = won ? '🏆💰' : '⏱💀';
+          document.getElementById('winnerTitle').textContent = won ? 'YOU SURVIVED!' : 'TIME UP!';
+          document.getElementById('winnerSub').innerHTML = won
+            ? `Survivors (${survivors.length}/${state.players.length}):<br/>` + survivors.map(s => s.name).join(', ')
+            : 'Failed to cross in time!';
+          document.getElementById('winnerModal').classList.add('open');
+        }, 850);
+      }
+    }
+
+    function setLightState(nextLight, durMs) {
+      state.light = nextLight;
+      if (nextLight === 'RED') {
+        state.redGraceUntil = performance.now() + 250;
+        eyeMat.color.setHex(0xff0033);
+        sfx.redTurn();
+      } else {
+        eyeMat.color.setHex(0x111827);
+        sfx.greenChime();
+      }
+      state.nextLightAt = performance.now() + durMs;
+      updateHUD();
+    }
+
+    let lastTime = performance.now();
+    function animate(now) {
+      requestAnimationFrame(animate);
+      const dt = Math.min(0.05, (now - lastTime) / 1000);
+      lastTime = now;
+
+      if (!window.__GAME_PAUSED && !state.gameOver && state.players.length > 0) {
+        state.timeLeft -= dt;
+        if (state.timeLeft <= 0) { state.timeLeft = 0; checkMatchEnd(); }
+
+        // Smoothly rotate Doll's Head ONLY (PI = away on Green, 0 = facing players on Red)
+        const targetRot = state.light === 'RED' ? 0 : Math.PI;
+        dollHeadGroup.rotation.y += (targetRot - dollHeadGroup.rotation.y) * 0.25;
+
+        // Completely Random Light Switching
+        if ((!state.onlineMode || net.isHost) && now >= state.nextLightAt) {
+          const next = state.light === 'GREEN' ? 'RED' : 'GREEN';
+          const dur = next === 'GREEN' ? randomGreenDuration() : randomRedDuration();
+          if (state.onlineMode) sendWS({ type: 'RL_LIGHT', light: next, dur });
+          else setLightState(next, dur);
+        }
+
+        // Update Players & Articulated Human Limbs
+        state.players.forEach(p => {
+          if (!p.alive || p.finished) return;
+          if (p.isBot && (!state.onlineMode || net.isHost)) {
+            if (state.light === 'GREEN') p.running = true;
+            else if (now > state.redGraceUntil) p.running = Math.random() < 0.01;
+          } else if (p.seat === state.mySeat) {
+            p.running = state.holdingRun;
+          }
+
+          const ud = p.mesh.userData;
+          if (p.running) {
+            p.progress = Math.min(100, p.progress + dt * 15.5);
+            p.animT += dt * 14;
+            const swing = Math.sin(p.animT) * 0.72;
+            ud.legLPivot.rotation.x = swing;
+            ud.legRPivot.rotation.x = -swing;
+            ud.armLPivot.rotation.x = -swing * 0.85;
+            ud.armRPivot.rotation.x = swing * 0.85;
+            p.mesh.position.z = TRACK_START_Z - (p.progress / 100) * (TRACK_START_Z - TRACK_END_Z);
+
+            if (p.progress >= 100) {
+              p.finished = true; p.running = false;
+              ud.legLPivot.rotation.x = 0; ud.legRPivot.rotation.x = 0;
+              ud.armLPivot.rotation.x = 0; ud.armRPivot.rotation.x = 0;
+              if (state.onlineMode) sendWS({ type: 'RL_STATE', progress: 100, alive: true, finished: true });
+              checkMatchEnd();
+            } else if (state.light === 'RED' && now > state.redGraceUntil) {
+              if (!state.onlineMode || p.seat === state.mySeat || (p.isBot && net.isHost)) {
+                if (state.onlineMode) sendWS({ type: 'RL_SHOT', targetSeat: p.seat });
+                else eliminatePlayer(p);
+              }
+            }
+          } else {
+            // Smooth snap to standing idle
+            ud.legLPivot.rotation.x *= 0.7;
+            ud.legRPivot.rotation.x *= 0.7;
+            ud.armLPivot.rotation.x *= 0.7;
+            ud.armRPivot.rotation.x *= 0.7;
+          }
+        });
+
+        if (state.onlineMode && Math.random() < 0.2) {
+          const me = state.players[state.mySeat];
+          if (me && me.alive && !me.finished) {
+            sendWS({ type: 'RL_STATE', progress: me.progress, alive: me.alive, finished: me.finished, running: me.running });
+          }
+        }
+        updateHUD();
+      }
+
+      // Blood & Laser FX
+      for (let i = state.lasers.length - 1; i >= 0; i--) {
+        state.lasers[i].life -= 0.08;
+        if (state.lasers[i].life <= 0) { fxGroup.remove(state.lasers[i].mesh); state.lasers.splice(i, 1); }
+      }
+      for (let i = state.bloodDrops.length - 1; i >= 0; i--) {
+        const d = state.bloodDrops[i];
+        d.mesh.position.x += d.vx; d.mesh.position.y += d.vy; d.mesh.position.z += d.vz;
+        d.vy -= 0.015; d.life -= 0.025;
+        if (d.mesh.position.y < 0.08) d.mesh.position.y = 0.08;
+        if (d.life <= 0) { fxGroup.remove(d.mesh); state.bloodDrops.splice(i, 1); }
+      }
+
+      // Third-Person Follow Camera behind YOU!
+      state.shake *= 0.86;
+      const me = state.players[state.mySeat];
+      if (me) {
+        if (me.finished) {
+          // Spectate from behind the finish line looking back at remaining players coming!
+          camera.position.lerp(new THREE.Vector3(0, 7.5, -34.5), 0.08);
+          camera.lookAt(0, 1.5, 5);
+        } else {
+          // Extended Third-Person View further back so all side players are visible!
+          const targetCamX = me.mesh.position.x * 0.45 + (Math.random() - 0.5) * state.shake;
+          const targetCamY = 4.4 + (Math.random() - 0.5) * state.shake;
+          const targetCamZ = me.mesh.position.z + 9.4;
+          camera.position.lerp(new THREE.Vector3(targetCamX, targetCamY, targetCamZ), 0.14);
+          camera.lookAt(me.mesh.position.x * 0.35, 2.0, me.mesh.position.z - 18);
+        }
+      } else {
+        camera.position.set(0, 6, 36);
+        camera.lookAt(0, 3, -20);
+      }
+
+      renderer.render(scene, camera);
+    }
+
+    const btnRun = document.getElementById('btnRun');
+    function setRun(v) {
+      if (state.gameOver || window.__GAME_PAUSED) v = false;
+      state.holdingRun = v;
+      btnRun.classList.toggle('active', v);
+    }
+    btnRun.addEventListener('pointerdown', (e) => { e.preventDefault(); setRun(true); });
+    window.addEventListener('pointerup', () => setRun(false));
+    window.addEventListener('pointercancel', () => setRun(false));
+    window.addEventListener('keydown', (e) => { if (e.code === 'Space' || e.code === 'ArrowUp') setRun(true); });
+    window.addEventListener('keyup', (e) => { if (e.code === 'Space' || e.code === 'ArrowUp') setRun(false); });
+
+    // Gate, Countdown & Pause
+    const gateOverlay = document.getElementById('gateOverlay'), gateStartBox = document.getElementById('gateStartBox'), gateCountdownBox = document.getElementById('gateCountdownBox'), countdownNum = document.getElementById('countdownNum');
+
+    function runCountdown(cb) {
+      gateOverlay.classList.add('open'); gateStartBox.style.display = 'none'; gateCountdownBox.style.display = 'block';
+      const steps = ['3', '2', '1', 'GO!']; let i = 0;
+      const nextStep = () => {
+        countdownNum.textContent = steps[i]; countdownNum.style.animation = 'none'; void countdownNum.offsetWidth; countdownNum.style.animation = 'cdPop 0.45s steps(4)';
+        sfx.countdown(steps[i] === 'GO!');
+        i++;
+        if (i < steps.length) setTimeout(nextStep, 600);
+        else setTimeout(() => { gateOverlay.classList.remove('open'); cb(); }, 400);
+      };
+      nextStep();
+    }
+
+    document.getElementById('btnGateOnline').addEventListener('click', () => { gateOverlay.classList.remove('open'); document.getElementById('btnOnline').click(); });
+    document.getElementById('btnGatePlay').addEventListener('click', () => {
+      sfx.init(); runCountdown(() => startMatch(null));
+    });
+
+    // Online WS Client
+    function getDefaultServerURL() {
+      if (window.location.protocol === 'http:' || window.location.protocol === 'https:') {
+        const h = window.location.host;
+        if (h && !h.includes('googleusercontent') && !h.includes('about:')) return (window.location.protocol === 'https:' ? 'wss://' : 'ws://') + h;
+      }
+      return '';
+    }
+    function sendWS(obj) { if (net.ws && net.ws.readyState === WebSocket.OPEN) net.ws.send(JSON.stringify(obj)); }
+
+    function connectAndSend(payload) {
+      const url = document.getElementById('inpServer').value.trim(), st = document.getElementById('onlineStatus');
+      if (!url) { st.textContent = 'Paste your Server wss:// URL!'; return; }
+      if (net.ws) try { net.ws.close(); } catch (_) {}
+      st.textContent = 'Connecting...';
+      try {
+        const ws = new WebSocket(url); net.ws = ws;
+        ws.onopen = () => { st.textContent = 'Connected! Joining room...'; sendWS(payload); };
+        ws.onerror = () => { st.textContent = 'Connection failed. Check URL!'; };
+        ws.onmessage = (ev) => {
+          let msg; try { msg = JSON.parse(ev.data); } catch (_) { return; }
+          if (msg.type === 'PAUSE') { setPausedState(true, msg.nick || 'PLAYER', true); return; }
+          if (msg.type === 'RESUME') { setPausedState(false, null, true); return; }
+          if (msg.type === 'ERROR') { st.textContent = 'Error: ' + msg.message; return; }
+          if (msg.type === 'ROOM_UPDATE') {
+            net.roomCode = msg.code;
+            if (typeof msg.yourSeat === 'number') net.mySeat = msg.yourSeat;
+            net.isHost = (net.mySeat === msg.hostSeat);
+            st.textContent = `Room ${msg.code} (${msg.seats.length}/10 players)`;
+            document.getElementById('onlineLobbyList').innerHTML = msg.seats.map(s => `
+              <div class="setup-row"><span>🚦 ${s.nick}</span><span>${s.isBot ? 'BOT' : (s.seat === msg.hostSeat ? 'HOST' : 'READY')}</span></div>
+            `).join('');
+            document.getElementById('btnAddBot').style.display = (net.isHost && msg.seats.length < 10) ? 'inline-flex' : 'none';
+            document.getElementById('btnStartOnline').style.display = (net.isHost && msg.seats.length >= 2) ? 'inline-flex' : 'none';
+          }
+          if (msg.type === 'START_GAME') {
+            document.getElementById('onlineModal').classList.remove('open');
+            runCountdown(() => startMatch(msg.seats));
+          }
+          if (msg.type === 'RL_LIGHT') setLightState(msg.light, msg.dur);
+          if (msg.type === 'RL_STATE') {
+            const p = state.players[msg.seat];
+            if (p && msg.seat !== state.mySeat) {
+              p.progress = msg.progress; p.running = !!msg.running;
+              p.mesh.position.z = TRACK_START_Z - (p.progress / 100) * (TRACK_START_Z - TRACK_END_Z);
+              if (msg.finished) p.finished = true;
+            }
+          }
+          if (msg.type === 'RL_SHOT') {
+            const p = state.players[msg.targetSeat];
+            if (p) eliminatePlayer(p);
+          }
+        };
+      } catch (_) { st.textContent = 'Invalid WebSocket URL.'; }
+    }
+
+    const onlineModal = document.getElementById('onlineModal');
+    document.getElementById('btnOnline').addEventListener('click', () => {
+      gateOverlay.classList.remove('open');
+      const def = getDefaultServerURL(), inp = document.getElementById('inpServer');
+      if (def && !inp.value) inp.value = def;
+      onlineModal.classList.add('open');
+    });
+    document.getElementById('btnCloseOnline').addEventListener('click', () => onlineModal.classList.remove('open'));
+    document.getElementById('btnCreateRoom').addEventListener('click', () => connectAndSend({ type: 'CREATE', game: 'redlight', nick: document.getElementById('inpNick').value.trim() || 'PLAYER' }));
+    document.getElementById('btnJoinRoom').addEventListener('click', () => {
+      const code = document.getElementById('inpRoom').value.trim().toUpperCase();
+      if (code.length < 4) { document.getElementById('onlineStatus').textContent = 'Enter 4-letter Room Code!'; return; }
+      connectAndSend({ type: 'JOIN', game: 'redlight', nick: document.getElementById('inpNick').value.trim() || 'PLAYER', code });
+    });
+    document.getElementById('btnAddBot').addEventListener('click', () => sendWS({ type: 'ADD_BOT' }));
+    document.getElementById('btnStartOnline').addEventListener('click', () => sendWS({ type: 'START_GAME' }));
+    document.getElementById('btnNewGame').addEventListener('click', () => {
+      gateStartBox.style.display = 'block'; gateCountdownBox.style.display = 'none'; gateOverlay.classList.add('open');
+    });
+    document.getElementById('btnPlayAgain').addEventListener('click', () => {
+      if (state.onlineMode && net.isHost) sendWS({ type: 'START_GAME' });
+      else runCountdown(() => startMatch(null));
+    });
+    document.getElementById('btnSound').addEventListener('click', (e) => { sfx.enabled = !sfx.enabled; e.currentTarget.textContent = sfx.enabled ? '🔊 SFX' : '🔇 MUTE'; });
+
+    window.__GAME_PAUSED = false;
+    const pauseFab = document.getElementById('pauseFab'), topMenu = document.querySelector('.hud-top');
+    const btnResumeMenu = document.getElementById('btnResumeMenu'), btnMainMenu = document.getElementById('btnMainMenu');
+    const remotePauseBanner = document.getElementById('remotePauseBanner'), remotePauseText = document.getElementById('remotePauseText'), btnRemoteResume = document.getElementById('btnRemoteResume');
+
+    function setPausedState(paused, byName = null, fromNet = false) {
+      window.__GAME_PAUSED = paused;
+      if (paused) {
+        setRun(false);
+        if (fromNet && byName) { remotePauseText.textContent = `PAUSED BY ${byName}`; remotePauseBanner.classList.add('open'); topMenu.classList.remove('menu-open'); }
+        else topMenu.classList.add('menu-open');
+      } else { topMenu.classList.remove('menu-open'); remotePauseBanner.classList.remove('open'); }
+    }
+
+    pauseFab.addEventListener('click', () => {
+      const next = !window.__GAME_PAUSED; setPausedState(next, null, false);
+      if (state.onlineMode) sendWS({ type: next ? 'PAUSE' : 'RESUME' });
+    });
+    btnResumeMenu.addEventListener('click', () => { setPausedState(false, null, false); if (state.onlineMode) sendWS({ type: 'RESUME' }); });
+    btnRemoteResume.addEventListener('click', () => { setPausedState(false, null, false); if (state.onlineMode) sendWS({ type: 'RESUME' }); });
+    btnMainMenu.addEventListener('click', () => { window.location.href = '/'; });
+    topMenu.querySelectorAll('.px-btn').forEach(b => {
+      if (b.id !== 'btnResumeMenu' && b.id !== 'btnSound' && b.id !== 'btnMainMenu') b.addEventListener('click', () => setPausedState(false, null, false));
+    });
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+    requestAnimationFrame(animate);
+  })();
+  </script>
+</body>
+</html>
