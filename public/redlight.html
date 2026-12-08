@@ -543,6 +543,8 @@
         rCalf:  setupBone(clone, 'R_Calf'),
         lArm:   setupBone(clone, 'L_UpperArm'),
         rArm:   setupBone(clone, 'R_UpperArm'),
+        lClav:  setupBone(clone, 'L_Clavicle'),
+        rClav:  setupBone(clone, 'R_Clavicle'),
         lFore:  setupBone(clone, 'L_Forearm'),
         rFore:  setupBone(clone, 'R_Forearm'),
         spine:  setupBone(clone, 'Spine_49'),
@@ -873,10 +875,12 @@
               applyBonePitch(ud.rThigh, -swing);
               applyBonePitch(ud.lCalf, -lKnee);
               applyBonePitch(ud.rCalf, -rKnee);
-              applyBonePitch(ud.lArm, -swing * 0.7);
-              applyBonePitch(ud.rArm, swing * 0.7);
-              applyBonePitch(ud.lFore, 0.35 + Math.max(0, Math.sin(p.animT)) * 0.25);
-              applyBonePitch(ud.rFore, 0.35 + Math.max(0, -Math.sin(p.animT)) * 0.25);
+              applyBonePitch(ud.lClav, -swing * 0.25);
+              applyBonePitch(ud.rClav, swing * 0.25);
+              applyBonePitch(ud.lArm, -swing * 1.2);
+              applyBonePitch(ud.rArm, swing * 1.2);
+              applyBonePitch(ud.lFore, 0.65 + Math.max(0, -Math.sin(p.animT)) * 0.35);
+              applyBonePitch(ud.rFore, 0.65 + Math.max(0, Math.sin(p.animT)) * 0.35);
               applyBonePitch(ud.spine, 0.08);
               p.mesh.position.y = Math.abs(Math.sin(p.animT)) * 0.08;
             } else {
