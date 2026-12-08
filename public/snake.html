@@ -407,9 +407,9 @@
     const camera = new THREE.PerspectiveCamera(46, window.innerWidth / window.innerHeight, 0.1, 140);
     const renderer = new THREE.WebGLRenderer({ antialias: true, powerPreference: 'high-performance' });
     renderer.setSize(window.innerWidth, window.innerHeight);
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.25));
     renderer.shadowMap.enabled = true;
-    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.shadowMap.type = THREE.BasicShadowMap;
     renderer.toneMapping = THREE.ACESFilmicToneMapping;
     renderer.toneMappingExposure = 1.12;
     container.appendChild(renderer.domElement);
@@ -696,6 +696,7 @@
     }
 
     function startNewMatch(onlineSeats = null, boardData = null) {
+      pendingRolls = [];
       rebuildBoardProps(boardData || generateRandomBoardData());
       state.players.forEach(p => { if (p.mesh) scene.remove(p.mesh); });
       if (onlineSeats) {
@@ -722,6 +723,10 @@
     }
 
     function updateHUD() {
+      if (state.phase === 'WAIT_ROLL' && pendingRolls.length > 0 && !window.__GAME_PAUSED) {
+        const nextVal = pendingRolls.shift();
+        setTimeout(() => triggerRoll(nextVal), 60);
+      }
       const curr = state.players[state.turn];
       if (!curr) return;
       btnRoll.disabled = !(state.phase === 'WAIT_ROLL' && isMyLocalTurn());
@@ -740,7 +745,7 @@
       }
       sfx.init(); state.phase = 'ROLLING'; btnRoll.disabled = true;
       const val = forcedVal !== null ? forcedVal : Math.floor(Math.random() * 6) + 1;
-      state.diceValue = val; diceAnim.phase = 'TUMBLE';
+      state.diceValue = val; diceAnim.phase = 'TUMBLE'; if (window.__haptic) window.__haptic([16, 20, 16, 20, 28]);
       let tick = 0;
       const iv = setInterval(() => {
         tick++;
@@ -791,6 +796,7 @@
       while (state.players[next].mode === 'off') next = (next + 1) % 4;
       state.turn = next; state.phase = 'WAIT_ROLL';
       const curr = state.players[state.turn];
+      if (isMyLocalTurn() && window.__haptic) window.__haptic([25, 30, 40]);
       statusMsg.textContent = isMyLocalTurn() ? `${curr.displayName}'s turn — Roll!` : `${curr.displayName} thinking...`;
       updateHUD(); maybeTriggerCPU();
     }
@@ -883,7 +889,7 @@
               d.ladderGroup.position.z = -0.1 + prog * 0.55;
               d.ladderGroup.rotation.x = prog * 0.35;
             }
-            if (prog >= 1) { m.stage = 'ENTER'; m.timer = 0; if (d.type === 'snake') sfx.snakeBite(); }
+            if (prog >= 1) { m.stage = 'ENTER'; m.timer = 0; if (d.type === 'snake') sfx.snakeBite(); if (window.__haptic) window.__haptic([110, 40, 130]); }
           } else if (m.stage === 'ENTER') {
             const prog = Math.min(1, m.timer * 1.1);
             if (d.type === 'snake') {
@@ -968,7 +974,7 @@
           if (msg.type === 'SPECTATOR_LIST') { if (window.__updateSpectatorUI) window.__updateSpectatorUI(msg.spectators); return; }
           if (msg.type === 'SPECTATE_START') { net.mySeat = -1; msg.type = 'START_GAME'; }
           if (msg.type === 'START_GAME') { document.getElementById('onlineModal').classList.remove('open'); runCountdown(() => startNewMatch(msg.seats, msg.boardData)); }
-          if (msg.type === 'ROLL') triggerRoll(msg.value);
+          if (msg.type === 'ROLL') { if (state.phase === 'WAIT_ROLL' && !window.__GAME_PAUSED) triggerRoll(msg.value); else pendingRolls.push(msg.value); }
         };
       } catch (_) { st.textContent = 'Invalid WebSocket URL.'; }
     }

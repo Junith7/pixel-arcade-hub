@@ -714,6 +714,7 @@
       if (withCountdown) {
         runCountdown(() => {
           state.phase = 'WAIT_ROLL';
+          if (isMyLocalTurn() && window.__haptic) window.__haptic([25, 30, 40]);
           setStatus(isMyLocalTurn() ? 'Your turn — Roll!' : `${state.players[state.turn].displayName}'s turn`);
           updateHUD();
           maybeTriggerCPU();
@@ -925,7 +926,7 @@
         const victims = countCapturableAt(gIdx, playerIdx);
         if (victims.length > 0) {
           bonusRoll = true; hitStopFrames = 5; shakeFrames = 10; shakeAmp = 4;
-          sfx.capture();
+          sfx.capture(); if (window.__haptic) window.__haptic([90, 35, 110]);
           victims.forEach(v => {
             state.players[v.playerIdx].tokens[v.tokenIdx].progress = -1;
             spawnBurst(pos[1] + 0.5, pos[0] + 0.5, state.players[v.playerIdx].color, 22, true);

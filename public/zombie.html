@@ -173,7 +173,7 @@
 
     /* Seat Positions */
     .seat-top {
-      position: fixed; top: 8px; left: 50%; transform: translateX(-50%);
+      position: fixed; top: 8px; z-index: 12; left: 50%; transform: translateX(-50%);
       display: flex; flex-direction: column; align-items: center; gap: 4px;
     }
     .top-cards {
@@ -184,7 +184,7 @@
     .top-cards .mini-back:first-child { margin-left: 0; }
 
     .seat-left {
-      position: fixed; left: 6px; top: 44%; transform: translateY(-50%);
+      position: fixed; left: 6px; z-index: 12; top: 44%; transform: translateY(-50%);
       display: flex; align-items: center; gap: 6px;
     }
     .left-cards {
@@ -194,7 +194,7 @@
     .left-cards .side-back:first-child { margin-top: 0; }
 
     .seat-right {
-      position: fixed; right: 6px; top: 44%; transform: translateY(-50%);
+      position: fixed; right: 6px; z-index: 12; top: 44%; transform: translateY(-50%);
       display: flex; flex-direction: row-reverse; align-items: center; gap: 6px;
     }
     .right-cards {
@@ -660,9 +660,15 @@
       return deck;
     }
 
+    let syncSeed = 1337;
+    function nextRand() {
+      syncSeed = (syncSeed * 1664525 + 1013904223) >>> 0;
+      return syncSeed / 4294967296;
+    }
+
     function shuffleArr(arr) {
       for (let i = arr.length - 1; i > 0; i--) {
-        const j = Math.floor(Math.random() * (i + 1));
+        const j = Math.floor(nextRand() * (i + 1));
         [arr[i], arr[j]] = [arr[j], arr[i]];
       }
     }
@@ -752,6 +758,7 @@
       }
 
       const deck = deckOverride || build33Deck();
+      syncSeed = deck.reduce((acc, c, idx) => (acc * 31 + c.rank.charCodeAt(0) + idx) >>> 0, 7919);
       document.getElementById('modeBadge').textContent = state.onlineMode ? 'ONLINE 4P • 33 CARDS' : '4P VS BOTS • 33 CARDS';
       document.body.classList.remove('has-zombie');
       renderTable();
@@ -829,7 +836,8 @@
 
     // Map seat relative to mySeat: 0=Bottom, 1=Left, 2=Top, 3=Right
     function getSeatRole(seatIdx) {
-      return (seatIdx - state.mySeat + 4) % 4;
+      const base = state.mySeat >= 0 ? state.mySeat : 0;
+      return (seatIdx - base + 4) % 4;
     }
 
     function getSeatElementRect(seatIdx, cardIdx = -1) {
@@ -957,7 +965,8 @@
       ];
 
       seatIds.forEach(cfg => {
-        const sIdx = (state.mySeat + cfg.role) % 4;
+        const baseSeat = state.mySeat >= 0 ? state.mySeat : 0;
+        const sIdx = (baseSeat + cfg.role) % 4;
         const p = state.players[sIdx];
         const b = document.getElementById(cfg.badge);
         b.classList.toggle('active', sIdx === state.turn && !state.gameOver);
@@ -998,7 +1007,7 @@
       document.getElementById('tapConfirmTag').classList.toggle('show', canPick && state.selectedIdx >= 0);
 
       // Bottom Hand (My Cards) + Zombie Horror Background Sync!
-      const me = state.players[state.mySeat];
+      const me = state.players[state.mySeat >= 0 ? state.mySeat : 0];
       applyHandSizing(me ? me.hand.length : 5);
       const iHaveZombie = me && me.hand.some(c => c.isZombie);
       document.body.classList.toggle('has-zombie', !!iHaveZombie);

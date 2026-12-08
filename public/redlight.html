@@ -303,6 +303,10 @@
       }
       greenChime() { this.tone(523, 0.09, 'triangle', 0.11); this.tone(659, 0.12, 'triangle', 0.11, null, 0.09); }
       redTurn() { this.tone(240, 0.22, 'sawtooth', 0.14, 140); }
+      heartbeat() {
+        this.tone(62, 0.09, 'sine', 0.22, 42, 0);
+        this.tone(54, 0.11, 'sine', 0.18, 38, 0.14);
+      }
       gunshot() {
         if (!this.enabled) return;
         this.init(); if (!this.ctx) return;
@@ -713,6 +717,7 @@
       while (fxGroup.children.length > 0) fxGroup.remove(fxGroup.children[0]);
 
       state.onlineMode = !!onlineSeats;
+      stopHeartbeat();
       state.light = 'GREEN';
       state.timeLeft = 90;
       state.gameOver = false;
@@ -772,7 +777,7 @@
       if (!p.alive || p.finished) return;
       p.alive = false;
       p.running = false;
-      sfx.gunshot();
+      sfx.gunshot(); if (p.seat === state.mySeat && window.__haptic) window.__haptic([110, 35, 140]);
       state.shake = 0.75;
 
       const px = p.mesh.position.x;
@@ -884,13 +889,34 @@
       }
     }
 
+    let heartbeatTimer = null;
+    function stopHeartbeat() {
+      if (heartbeatTimer) { clearInterval(heartbeatTimer); heartbeatTimer = null; }
+    }
+    function startHeartbeat() {
+      stopHeartbeat();
+      const pulse = () => {
+        const me = state.players[state.mySeat];
+        if (state.light !== 'RED' || state.gameOver || window.__GAME_PAUSED || !me || !me.alive || me.finished) {
+          stopHeartbeat();
+          return;
+        }
+        if (window.__haptic) window.__haptic([60, 90, 48]);
+        sfx.heartbeat();
+      };
+      pulse();
+      heartbeatTimer = setInterval(pulse, 780);
+    }
+
     function setLightState(nextLight, durMs) {
       state.light = nextLight;
       if (nextLight === 'RED') {
         state.redGraceUntil = performance.now() + 250;
         eyeMat.color.setHex(0xff0033);
         sfx.redTurn();
+        startHeartbeat();
       } else {
+        stopHeartbeat();
         eyeMat.color.setHex(0x111827);
         sfx.greenChime();
       }
@@ -1091,7 +1117,7 @@
     window.addEventListener('pointerup', () => setRun(false));
     window.addEventListener('pointercancel', () => setRun(false));
     window.addEventListener('keydown', (e) => { if (e.code === 'Space' || e.code === 'ArrowUp') setRun(true); });
-    window.addEventListener('keyup', (e) => { if (e.code === 'Space' || e.code === 'ArrowUp') setRun(false); });
+    window.addEventListener('keyup', (e) => { if (e.code === 'Space' || e.code === 'ArrowUp') setRun(false); stopHeartbeat(); });
 
     // Gate, Countdown & Pause
     const gateOverlay = document.getElementById('gateOverlay'), gateStartBox = document.getElementById('gateStartBox'), gateCountdownBox = document.getElementById('gateCountdownBox'), countdownNum = document.getElementById('countdownNum');
