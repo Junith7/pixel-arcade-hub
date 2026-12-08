@@ -16,7 +16,7 @@
 
     body {
       margin: 0; min-height: 100vh;
-      padding: 16px; background: #0a0714;
+      padding: 12px; background: #0a0714;
       background-image:
         radial-gradient(circle at 20% 15%, rgba(56, 189, 248, 0.16), transparent 45%),
         radial-gradient(circle at 80% 85%, rgba(255, 208, 54, 0.14), transparent 45%);
@@ -25,84 +25,115 @@
 
     .hub {
       max-width: 780px; margin: 0 auto;
-      background: rgba(24, 18, 42, 0.8); backdrop-filter: blur(14px);
-      border: 3px solid #f0c456; padding: 20px;
+      background: rgba(24, 18, 42, 0.84); backdrop-filter: blur(14px);
+      border: 3px solid #f0c456; padding: 16px;
       box-shadow: 0 18px 48px rgba(0,0,0,0.85);
     }
 
     h1 {
-      font-family: 'Press Start 2P', monospace; font-size: clamp(14px, 3vw, 19px);
+      font-family: 'Press Start 2P', monospace; font-size: clamp(13px, 3vw, 18px);
       color: #ffea8a; margin: 0 0 6px 0; text-align: center;
     }
-    .sub { text-align: center; color: #b5aad1; font-size: 12px; margin-bottom: 16px; }
+    .sub { text-align: center; color: #b5aad1; font-size: 11px; margin-bottom: 12px; }
 
-    /* Top Search Bar */
-    .search-wrap {
-      position: relative; margin-bottom: 16px;
+    /* Top Tabs: GAMES | JOIN */
+    .hub-tabs {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 14px;
     }
+    .tab-btn {
+      font-family: 'Press Start 2P', monospace; font-size: 11px;
+      padding: 11px 8px; cursor: pointer;
+      background: rgba(14, 10, 26, 0.85); color: #a99ec9;
+      border: 2px solid rgba(255,255,255,0.2);
+      box-shadow: 0 3px 0 #090612;
+    }
+    .tab-btn.active {
+      background: linear-gradient(180deg, #ffd75e, #d48e15);
+      color: #211000; border-color: #fff6be;
+    }
+
+    .tab-pane { display: none; }
+    .tab-pane.active { display: block; }
+
+    /* Search Bar */
+    .search-wrap { position: relative; margin-bottom: 14px; }
     .search-input {
-      width: 100%; padding: 11px 14px 11px 38px;
+      width: 100%; padding: 10px 12px 10px 36px;
       background: rgba(10, 7, 20, 0.9);
       border: 2px solid rgba(0, 229, 255, 0.5);
-      color: #ffffff; font-family: 'Silkscreen', monospace; font-size: 13px;
-      outline: none;
+      color: #ffffff; font-family: 'Silkscreen', monospace; font-size: 12px;
+      outline: none; user-select: text;
     }
-    .search-input:focus {
-      border-color: #ffd036;
-      box-shadow: 0 0 14px rgba(255, 208, 54, 0.25);
-    }
-    .search-icon {
-      position: absolute; left: 12px; top: 50%; transform: translateY(-50%);
-      font-size: 15px; pointer-events: none;
-    }
+    .search-input:focus { border-color: #ffd036; box-shadow: 0 0 14px rgba(255, 208, 54, 0.25); }
+    .search-icon { position: absolute; left: 11px; top: 50%; transform: translateY(-50%); font-size: 14px; pointer-events: none; }
 
-    /* Clean Vertical Game List */
-    .game-list {
-      display: flex; flex-direction: column; gap: 10px;
+    /* 3-Per-Row Game Tiles with Titles Underneath */
+    .game-grid {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 10px;
     }
-
-    .game-row {
-      display: flex; align-items: center; justify-content: space-between; gap: 12px;
-      padding: 12px 14px;
-      background: rgba(38, 29, 64, 0.68);
+    .game-tile {
+      display: flex; flex-direction: column; align-items: center; justify-content: flex-start;
+      gap: 8px; padding: 12px 6px 10px 6px;
+      background: rgba(38, 29, 64, 0.72);
       border: 2px solid rgba(255, 255, 255, 0.18);
-      text-decoration: none; color: inherit;
+      text-decoration: none; color: inherit; text-align: center;
+      box-shadow: 0 4px 0 #090612;
       transition: transform 0.08s steps(2), border-color 0.12s, background 0.12s;
     }
-    .game-row:hover {
-      transform: translateX(4px);
+    .game-tile:hover, .game-tile:active {
+      transform: translateY(-3px);
       border-color: #ffea8a;
-      background: rgba(54, 42, 92, 0.85);
+      background: rgba(56, 44, 94, 0.9);
+    }
+    .tile-icon {
+      width: 54px; height: 54px;
+      display: grid; place-items: center;
+      font-size: 30px;
+      background: rgba(12, 8, 24, 0.9);
+      border: 2px solid rgba(255, 208, 54, 0.45);
+      box-shadow: inset 0 2px 6px rgba(0,0,0,0.6);
+    }
+    .tile-title {
+      font-family: 'Press Start 2P', monospace;
+      font-size: clamp(7.5px, 2vw, 9.5px);
+      line-height: 1.4;
+      color: #ffea8a;
+      word-break: break-word;
     }
 
-    .row-left {
-      display: flex; align-items: center; gap: 12px; min-width: 0; flex: 1;
-    }
-    .g-icon {
-      width: 44px; height: 44px; flex-shrink: 0;
-      display: grid; place-items: center; font-size: 24px;
-      background: rgba(14, 10, 26, 0.85);
-      border: 2px solid rgba(255, 255, 255, 0.22);
-    }
-    .g-info { min-width: 0; }
-    .g-title {
-      font-family: 'Press Start 2P', monospace; font-size: clamp(10px, 2.2vw, 12px);
-      color: #ffea8a; margin-bottom: 4px;
-    }
-    .g-desc {
-      font-size: 11px; color: #c9bfe3; line-height: 1.35;
-    }
+    .empty-msg { display: none; text-align: center; padding: 24px; color: #a99ec9; font-size: 12px; }
 
-    .play-pill {
-      flex-shrink: 0; padding: 9px 12px;
-      background: linear-gradient(180deg, #ffd75e, #d48e15);
-      color: #211000; border: 2px solid #fff6be;
+    /* Join Page Card */
+    .join-card {
+      max-width: 420px; margin: 10px auto;
+      padding: 18px; background: rgba(14, 10, 28, 0.85);
+      border: 2px solid rgba(56, 189, 248, 0.45);
+    }
+    .px-field { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
+    .px-field label { font-size: 11px; color: #b5aad1; }
+    .px-input {
+      width: 100%; padding: 10px 12px; background: rgba(8, 6, 18, 0.95);
+      border: 2px solid rgba(255,255,255,0.24); color: #fff;
+      font-family: 'Silkscreen', monospace; font-size: 13px; outline: none; user-select: text;
+    }
+    .px-input:focus { border-color: #ffd036; }
+    .join-actions {
+      display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 14px;
+    }
+    .px-btn {
       font-family: 'Press Start 2P', monospace; font-size: 10px;
-      box-shadow: 0 3px 0 #663d02;
+      padding: 13px 10px; cursor: pointer;
+      border: 2px solid #fff; box-shadow: 0 4px 0 #090612;
+      display: inline-flex; align-items: center; justify-content: center; gap: 6px;
     }
-
-    .empty-msg {
-      display: none; text-align: center; padding: 24px; color: #a99ec9; font-size: 12px;
+    .px-btn.gold { background: linear-gradient(180deg, #ffd75e, #d48e15); color: #211000; border-color: #fff6be; }
+    .px-btn.cyan { background: linear-gradient(180deg, #38bdf8, #156eb8); color: #fff; border-color: #bae6fd; }
+    .join-status {
+      margin-top: 12px; padding: 10px; font-size: 11px; color: #a5f3fc;
+      background: rgba(8, 6, 18, 0.85); border: 2px solid rgba(255,255,255,0.14);
+      min-height: 36px; text-align: center;
     }
   </style>
 </head>
@@ -110,222 +141,185 @@
   <div class="hub">
     <h1>♛ PIXEL ARCADE HUB</h1>
     <div class="sub">17 Multiplayer &amp; Bot Pixel Games</div>
-    <div style="text-align:center; margin-bottom:12px;"><button id="btnInstallApp" style="display:none; padding:9px 14px; background:linear-gradient(180deg,#38bdf8,#156eb8); color:#fff; border:2px solid #bae6fd; font-family:'Press Start 2P',monospace; font-size:10px; cursor:pointer;">📲 INSTALL ANDROID APP</button></div>
-
-    <div class="search-wrap">
-      <span class="search-icon">🔍</span>
-      <input class="search-input" id="searchGames" placeholder="Search games (ludo, carrom, jenga, bingo...)" />
+    <div style="text-align:center; margin-bottom:10px;">
+      <button id="btnInstallApp" style="display:none; padding:9px 14px; background:linear-gradient(180deg,#38bdf8,#156eb8); color:#fff; border:2px solid #bae6fd; font-family:'Press Start 2P',monospace; font-size:10px; cursor:pointer;">📲 INSTALL ANDROID APP</button>
     </div>
 
-    <div class="game-list" id="gameList">
-      <a class="game-row" href="/ludo" data-name="pixel ludo solo 2v2 board dice">
-        <div class="row-left">
-          <div class="g-icon">🎲</div>
-          <div class="g-info">
-            <div class="g-title">PIXEL LUDO</div>
-            <div class="g-desc">2–4P • Solo &amp; 2v2 Teams • Funny Googly Coins &amp; Shield Rule</div>
-          </div>
-        </div>
-        <span class="play-pill">PLAY ▶</span>
-      </a>
-
-      <a class="game-row" href="/snake" data-name="snakes ladders 3d mystery door horror">
-        <div class="row-left">
-          <div class="g-icon">🐍</div>
-          <div class="g-info">
-            <div class="g-title">SNAKES &amp; LADDERS 3D</div>
-            <div class="g-desc">2–4P • Photo-Realistic Stone Board • Mystery Doors &amp; Horror Hiss</div>
-          </div>
-        </div>
-        <span class="play-pill">PLAY ▶</span>
-      </a>
-
-      <a class="game-row" href="/bomb" data-name="bomb chip frog ragdoll 2p">
-        <div class="row-left">
-          <div class="g-icon">🐸</div>
-          <div class="g-info">
-            <div class="g-title">BOMB CHIP FROG</div>
-            <div class="g-desc">2P • Hide 3 Bombs • 3 Hearts &amp; Funny Ragdoll Explosions</div>
-          </div>
-        </div>
-        <span class="play-pill">PLAY ▶</span>
-      </a>
-
-      <a class="game-row" href="/bingo" data-name="pixel bingo 75 voice caller spinner">
-        <div class="row-left">
-          <div class="g-icon">🎯</div>
-          <div class="g-info">
-            <div class="g-title">PIXEL BINGO 75</div>
-            <div class="g-desc">2–10P • 1-Line &amp; Full Bingo • Voice Caller</div>
-          </div>
-        </div>
-        <span class="play-pill">PLAY ▶</span>
-      </a>
-
-      <a class="game-row" href="/tennis" data-name="table tennis 3d ping pong 1v1 2v2 bats">
-        <div class="row-left">
-          <div class="g-icon">🏓</div>
-          <div class="g-info">
-            <div class="g-title">TABLE TENNIS 3D</div>
-            <div class="g-desc">1v1 &amp; 2v2 • Top-Down 3D Table • 4 Colored Bats</div>
-          </div>
-        </div>
-        <span class="play-pill">PLAY ▶</span>
-      </a>
-
-      <a class="game-row" href="/carrom" data-name="neon carrom board freestyle black white queen">
-        <div class="row-left">
-          <div class="g-icon">🧿</div>
-          <div class="g-info">
-            <div class="g-title">NEON CARROM</div>
-            <div class="g-desc">1v1 / 2v2 / 4P • Freestyle &amp; Black/White • Hit Sparks &amp; Blast</div>
-          </div>
-        </div>
-        <span class="play-pill">PLAY ▶</span>
-      </a>
-
-      <a class="game-row" href="/memory" data-name="neon memory 30 cards emoji flip match">
-        <div class="row-left">
-          <div class="g-icon">🧠</div>
-          <div class="g-info">
-            <div class="g-title">NEON MEMORY 30</div>
-            <div class="g-desc">Solo / Bot / 2P • 30 Random Emoji Cards &amp; 3D Flip</div>
-          </div>
-        </div>
-        <span class="play-pill">PLAY ▶</span>
-      </a>
-
-      <a class="game-row" href="/jenga" data-name="pixel jenga 3d tower blocks">
-        <div class="row-left">
-          <div class="g-icon">🧱</div>
-          <div class="g-info">
-            <div class="g-title">PIXEL JENGA 3D</div>
-            <div class="g-desc">2P / Bot • 15-Layer 3D Tower • 360° Rotate Slider</div>
-          </div>
-        </div>
-        <span class="play-pill">PLAY ▶</span>
-      </a>
-
-      <a class="game-row" href="/connect" data-name="cute tile connect animal match onet">
-        <div class="row-left">
-          <div class="g-icon">🐾</div>
-          <div class="g-info">
-            <div class="g-title">CUTE TILE CONNECT</div>
-            <div class="g-desc">Solo / Bot / 2P • Cute Animal Tiles • Laser Path Match Race</div>
-          </div>
-        </div>
-        <span class="play-pill">PLAY ▶</span>
-      </a>
-
-      <a class="game-row" href="/snowball" data-name="snowball clash 2d throw degree headshot">
-        <div class="row-left">
-          <div class="g-icon">☃️</div>
-          <div class="g-info">
-            <div class="g-title">SNOWBALL CLASH 2D</div>
-            <div class="g-desc">2P / Bot • Degree Aim &amp; Follow Cam • Body -20% / Headshot -40%</div>
-          </div>
-        </div>
-        <span class="play-pill">PLAY ▶</span>
-      </a>
-
-      <a class="game-row" href="/cuppong" data-name="cup pong 3d triangle swipe">
-        <div class="row-left">
-          <div class="g-icon">🥤</div>
-          <div class="g-info">
-            <div class="g-title">PIXEL CUP PONG 3D</div>
-            <div class="g-desc">2–4P / Bot • 10-Cup Triangle • 2 Balls + 3rd Bonus Ball</div>
-          </div>
-        </div>
-        <span class="play-pill">PLAY ▶</span>
-      </a>
-
-      <a class="game-row" href="/animalstack" data-name="animal stack tower balance rotate wood statue">
-        <div class="row-left">
-          <div class="g-icon">🐘</div>
-          <div class="g-info">
-            <div class="g-title">PIXEL ANIMAL STACK</div>
-            <div class="g-desc">2–4P / Bot • Slim Wood Beam • Rotate &amp; Balance Animal Statues</div>
-          </div>
-        </div>
-        <span class="play-pill">PLAY ▶</span>
-      </a>
-
-      <a class="game-row" href="/pullrope" data-name="pull the rope tug of war tap fast 3 points">
-        <div class="row-left">
-          <div class="g-icon">🪢</div>
-          <div class="g-info">
-            <div class="g-title">PULL THE ROPE</div>
-            <div class="g-desc">2P / Bot • Fastest Tap Tug-of-War • First to 3 Points</div>
-          </div>
-        </div>
-        <span class="play-pill">PLAY ▶</span>
-      </a>
-
-      <a class="game-row" href="/zombie" data-name="old zombie cards 33 pair match 4p">
-        <div class="row-left">
-          <div class="g-icon">🧟</div>
-          <div class="g-info">
-            <div class="g-title">OLD ZOMBIE</div>
-            <div class="g-desc">4P / Bots • 33 Cards • Match Color+Rank Pairs &amp; Avoid Zombie</div>
-          </div>
-        </div>
-        <span class="play-pill">PLAY ▶</span>
-      </a>
-
-      <a class="game-row" href="/gofish" data-name="go fish cards 52 books 4p">
-        <div class="row-left">
-          <div class="g-icon">🐟</div>
-          <div class="g-info">
-            <div class="g-title">GO FISH!</div>
-            <div class="g-desc">4P / Bots • 52 Cards • Collect 4-of-a-Kind Books &amp; Go Fish</div>
-          </div>
-        </div>
-        <span class="play-pill">PLAY ▶</span>
-      </a>
-
-      <a class="game-row" href="/redlight" data-name="red light green light squid game doll 10p survival">
-        <div class="row-left">
-          <div class="g-icon">🚦</div>
-          <div class="g-info">
-            <div class="g-title">RED LIGHT GREEN LIGHT</div>
-            <div class="g-desc">10P Online / Bots • Doll Watch • Freeze on Red or Get Shot</div>
-          </div>
-        </div>
-        <span class="play-pill">PLAY ▶</span>
-      </a>
-
-      <a class="game-row" href="/draw" data-name="draw and guess tanglish skribbl 8p">
-        <div class="row-left">
-          <div class="g-icon">🎨</div>
-          <div class="g-info">
-            <div class="g-title">TANGLISH DRAW &amp; GUESS</div>
-            <div class="g-desc">10P Online / Bots • 480+ Tanglish Words • Live Sketch &amp; Chat</div>
-          </div>
-        </div>
-        <span class="play-pill">PLAY ▶</span>
-      </a>
+    <div class="hub-tabs">
+      <button class="tab-btn active" id="tabBtnGames">🎮 GAMES</button>
+      <button class="tab-btn" id="tabBtnJoin">🔗 JOIN</button>
     </div>
 
-    <div class="empty-msg" id="emptyMsg">No matching games found!</div>
+    <!-- Tab 1: 3-Per-Row Game Tiles -->
+    <div class="tab-pane active" id="paneGames">
+      <div class="search-wrap">
+        <span class="search-icon">🔍</span>
+        <input class="search-input" id="searchGames" placeholder="Search games (ludo, zombie, draw, bingo...)" />
+      </div>
+
+      <div class="game-grid" id="gameGrid">
+        <a class="game-tile" href="/ludo" data-name="pixel ludo solo 2v2 board dice">
+          <div class="tile-icon">🎲</div>
+          <div class="tile-title">PIXEL LUDO</div>
+        </a>
+        <a class="game-tile" href="/snake" data-name="snakes ladders 3d mystery door horror">
+          <div class="tile-icon">🐍</div>
+          <div class="tile-title">SNAKES &amp; LADDERS</div>
+        </a>
+        <a class="game-tile" href="/bomb" data-name="bomb chip frog ragdoll 2p">
+          <div class="tile-icon">🐸</div>
+          <div class="tile-title">BOMB CHIP FROG</div>
+        </a>
+        <a class="game-tile" href="/bingo" data-name="pixel bingo 75 voice caller spinner">
+          <div class="tile-icon">🎯</div>
+          <div class="tile-title">PIXEL BINGO 75</div>
+        </a>
+        <a class="game-tile" href="/tennis" data-name="table tennis 3d ping pong 1v1 2v2 bats">
+          <div class="tile-icon">🏓</div>
+          <div class="tile-title">TABLE TENNIS 3D</div>
+        </a>
+        <a class="game-tile" href="/carrom" data-name="neon carrom board freestyle black white queen">
+          <div class="tile-icon">🧿</div>
+          <div class="tile-title">NEON CARROM</div>
+        </a>
+        <a class="game-tile" href="/memory" data-name="neon memory 30 cards emoji flip match">
+          <div class="tile-icon">🧠</div>
+          <div class="tile-title">NEON MEMORY 30</div>
+        </a>
+        <a class="game-tile" href="/jenga" data-name="pixel jenga 3d tower blocks">
+          <div class="tile-icon">🧱</div>
+          <div class="tile-title">PIXEL JENGA 3D</div>
+        </a>
+        <a class="game-tile" href="/connect" data-name="cute tile connect animal match onet">
+          <div class="tile-icon">🐾</div>
+          <div class="tile-title">TILE CONNECT</div>
+        </a>
+        <a class="game-tile" href="/snowball" data-name="snowball clash 2d throw degree headshot">
+          <div class="tile-icon">☃️</div>
+          <div class="tile-title">SNOWBALL CLASH</div>
+        </a>
+        <a class="game-tile" href="/cuppong" data-name="cup pong 3d triangle swipe">
+          <div class="tile-icon">🥤</div>
+          <div class="tile-title">CUP PONG 3D</div>
+        </a>
+        <a class="game-tile" href="/animalstack" data-name="animal stack tower balance rotate wood statue">
+          <div class="tile-icon">🐘</div>
+          <div class="tile-title">ANIMAL STACK</div>
+        </a>
+        <a class="game-tile" href="/pullrope" data-name="pull the rope tug of war tap fast 3 points">
+          <div class="tile-icon">🪢</div>
+          <div class="tile-title">PULL THE ROPE</div>
+        </a>
+        <a class="game-tile" href="/zombie" data-name="old zombie cards 33 pair match 4p">
+          <div class="tile-icon">🧟</div>
+          <div class="tile-title">OLD ZOMBIE</div>
+        </a>
+        <a class="game-tile" href="/gofish" data-name="go fish cards 52 books 4p">
+          <div class="tile-icon">🐟</div>
+          <div class="tile-title">GO FISH!</div>
+        </a>
+        <a class="game-tile" href="/redlight" data-name="red light green light squid game doll 10p survival">
+          <div class="tile-icon">🚦</div>
+          <div class="tile-title">RED LIGHT 3D</div>
+        </a>
+        <a class="game-tile" href="/draw" data-name="draw and guess tanglish skribbl 10p">
+          <div class="tile-icon">🎨</div>
+          <div class="tile-title">TANGLISH DRAW</div>
+        </a>
+      </div>
+
+      <div class="empty-msg" id="emptyMsg">No matching games found!</div>
+    </div>
+
+    <!-- Tab 2: Join / Spectate Room Directly -->
+    <div class="tab-pane" id="paneJoin">
+      <div class="join-card">
+        <div class="px-field">
+          <label for="inpJoinNick">YOUR NAME</label>
+          <input class="px-input" id="inpJoinNick" maxlength="12" value="PLAYER" />
+        </div>
+        <div class="px-field">
+          <label for="inpJoinCode">ROOM CODE</label>
+          <input class="px-input" id="inpJoinCode" maxlength="4" placeholder="ABCD" style="text-transform:uppercase; letter-spacing:4px; text-align:center;" />
+        </div>
+        <div class="join-actions">
+          <button class="px-btn gold" id="btnHubJoin">🎮 JOIN</button>
+          <button class="px-btn cyan" id="btnHubSpectate">👁 SPECTATE</button>
+        </div>
+        <div class="join-status" id="joinStatus">Enter your Name &amp; 4-letter Room Code to Join or Spectate!</div>
+      </div>
+    </div>
   </div>
 
   <script>
     (() => {
+      // Tab Switching
+      const tabBtnGames = document.getElementById('tabBtnGames');
+      const tabBtnJoin = document.getElementById('tabBtnJoin');
+      const paneGames = document.getElementById('paneGames');
+      const paneJoin = document.getElementById('paneJoin');
+
+      tabBtnGames.addEventListener('click', () => {
+        tabBtnGames.classList.add('active'); tabBtnJoin.classList.remove('active');
+        paneGames.classList.add('active'); paneJoin.classList.remove('active');
+      });
+      tabBtnJoin.addEventListener('click', () => {
+        tabBtnJoin.classList.add('active'); tabBtnGames.classList.remove('active');
+        paneJoin.classList.add('active'); paneGames.classList.remove('active');
+      });
+
+      // Search Tiles
       const search = document.getElementById('searchGames');
-      const rows = Array.from(document.querySelectorAll('.game-row'));
+      const tiles = Array.from(document.querySelectorAll('.game-tile'));
       const emptyMsg = document.getElementById('emptyMsg');
 
       search.addEventListener('input', () => {
         const q = search.value.trim().toLowerCase();
         let shown = 0;
-        rows.forEach(r => {
-          const match = !q || r.dataset.name.includes(q) || r.textContent.toLowerCase().includes(q);
-          r.style.display = match ? 'flex' : 'none';
+        tiles.forEach(t => {
+          const match = !q || t.dataset.name.includes(q) || t.textContent.toLowerCase().includes(q);
+          t.style.display = match ? 'flex' : 'none';
           if (match) shown++;
         });
         emptyMsg.style.display = shown === 0 ? 'block' : 'none';
       });
 
+      // Join / Spectate Room Lookup
+      function lookupAndGo(mode) {
+        const nick = document.getElementById('inpJoinNick').value.trim() || 'PLAYER';
+        const code = document.getElementById('inpJoinCode').value.trim().toUpperCase();
+        const st = document.getElementById('joinStatus');
+        if (code.length < 4) { st.textContent = 'Enter a valid 4-letter Room Code!'; return; }
+
+        const proto = window.location.protocol === 'https:' ? 'wss://' : 'ws://';
+        const wsUrl = proto + window.location.host;
+        st.textContent = `Checking Room ${code}...`;
+
+        try {
+          const ws = new WebSocket(wsUrl);
+          ws.onopen = () => ws.send(JSON.stringify({ type: 'LOOKUP', code }));
+          ws.onerror = () => { st.textContent = 'Connection error. Open from your Render server URL!'; };
+          ws.onmessage = (ev) => {
+            let msg; try { msg = JSON.parse(ev.data); } catch (_) { return; }
+            if (msg.type === 'ERROR') { st.textContent = msg.message; ws.close(); return; }
+            if (msg.type === 'ROOM_INFO') {
+              ws.close();
+              if (mode === 'join' && msg.started) {
+                st.textContent = `Match already started! Tap 👁 SPECTATE to watch live.`;
+                return;
+              }
+              window.location.href = `/${msg.game}?room=${encodeURIComponent(msg.code)}&nick=${encodeURIComponent(nick)}&mode=${mode}`;
+            }
+          };
+        } catch (_) {
+          st.textContent = 'Cannot connect to WebSocket.';
+        }
+      }
+
+      document.getElementById('btnHubJoin').addEventListener('click', () => lookupAndGo('join'));
+      document.getElementById('btnHubSpectate').addEventListener('click', () => lookupAndGo('spectate'));
+
+      // PWA Service Worker & Install Button
       if ('serviceWorker' in navigator) {
         navigator.serviceWorker.register('/sw.js').catch(() => {});
       }

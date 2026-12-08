@@ -687,6 +687,7 @@
             `).join('');
             document.getElementById('btnStartOnline').style.display = (net.isHost && msg.seats.length === 2) ? 'inline-flex' : 'none';
           }
+          if (msg.type === 'SPECTATE_START') { net.mySeat = -1; msg.type = 'START_GAME'; }
           if (msg.type === 'START_GAME') {
             document.getElementById('onlineModal').classList.remove('open');
             runCountdown(() => startMatch('online', msg.seats));
@@ -754,6 +755,42 @@
 
     window.addEventListener('resize', () => { camera.aspect = window.innerWidth / window.innerHeight; camera.updateProjectionMatrix(); renderer.setSize(window.innerWidth, window.innerHeight); });
     window.addEventListener('load', () => { buildTower(); animate(); });
+
+    // Hub Join / Spectate URL Auto-Connect Bridge
+    (() => {
+      const sp = new URLSearchParams(window.location.search);
+      const rCode = (sp.get('room') || '').toUpperCase().trim();
+      const rNick = (sp.get('nick') || 'PLAYER').trim();
+      const rMode = sp.get('mode') || '';
+      if (!rCode || (rMode !== 'join' && rMode !== 'spectate')) return;
+
+      window.addEventListener('load', () => {
+        const gOv = document.getElementById('gateOverlay');
+        if (gOv) gOv.classList.remove('open');
+        const nInp = document.getElementById('inpNick');
+        const cInp = document.getElementById('inpRoom');
+        const sInp = document.getElementById('inpServer');
+        if (nInp) nInp.value = rNick;
+        if (cInp) cInp.value = rCode;
+        if (sInp && !sInp.value) sInp.value = getDefaultServerURL();
+
+        if (rMode === 'join') {
+          const om = document.getElementById('onlineModal');
+          if (om) om.classList.add('open');
+          const jb = document.getElementById('btnJoinRoom');
+          if (jb) setTimeout(() => jb.click(), 120);
+        } else if (rMode === 'spectate') {
+          const om = document.getElementById('onlineModal');
+          if (om) om.classList.add('open');
+          const m = document.getElementById('onlineStatus');
+          if (m) m.textContent = `Connecting to spectate Room ${rCode}...`;
+          setTimeout(() => {
+            const gameMatch = window.location.pathname.replace('/', '').replace('.html', '') || 'ludo';
+            connectAndSend({ type: 'JOIN', game: gameMatch, nick: rNick, code: rCode, spectate: true });
+          }, 120);
+        }
+      });
+    })();
   })();
   </script>
 </body>

@@ -40,6 +40,11 @@ function broadcastRoom(room, obj) {
   for (const c of room.clients.values()) {
     if (!c.isBot && c.socket) sendWSFrame(c.socket, txt);
   }
+  if (room.spectators) {
+    for (const s of room.spectators) {
+      if (s.socket && !s.socket.destroyed) sendWSFrame(s.socket, txt);
+    }
+  }
 }
 
 function getRoomSeats(room) {
@@ -68,6 +73,12 @@ function sendRoomUpdate(room) {
 function leaveCurrentRoom(client) {
   const room = client.room;
   if (!room) return;
+  if (client.isSpectator && room.spectators) {
+    room.spectators.delete(client);
+    client.room = null;
+    client.isSpectator = false;
+    return;
+  }
   room.clients.delete(client.seat);
   client.room = null;
   const humans = Array.from(room.clients.values()).filter(c => !c.isBot);
@@ -96,6 +107,14 @@ function handleClientMessage(client, raw) {
     return;
   }
 
+  if (msg.type === 'LOOKUP') {
+    const code = String(msg.code || '').toUpperCase().trim();
+    const room = rooms.get(code);
+    if (!room) { sendJSON(client, { type: 'ERROR', message: 'Room not found: ' + code }); return; }
+    sendJSON(client, { type: 'ROOM_INFO', code: room.code, game: room.game, started: room.started });
+    return;
+  }
+
   if (msg.type === 'JOIN') {
     const code = String(msg.code || '').toUpperCase().trim();
     const room = rooms.get(code);
@@ -104,7 +123,39 @@ function handleClientMessage(client, raw) {
       sendJSON(client, { type: 'ERROR', message: `Room ${code} is for ${room.game.toUpperCase()}!` });
       return;
     }
-    if (room.started) { sendJSON(client, { type: 'ERROR', message: 'Match already started!' }); return; }
+    if (msg.spectate) {
+      leaveCurrentRoom(client);
+      client.seat = -1;
+      client.nick = String(msg.nick || 'SPECTATOR').slice(0, 12);
+      client.isBot = false;
+      client.isSpectator = true;
+      client.room = room;
+      if (!room.spectators) room.spectators = new Set();
+      room.spectators.add(client);
+      if (room.started) {
+        sendJSON(client, {
+          type: 'SPECTATE_START',
+          game: room.game,
+          seats: getRoomSeats(room),
+          teamMode: room.teamMode,
+          rounds: room.rounds || 3,
+          boardData: room.boardData || null
+        });
+      } else {
+        sendJSON(client, {
+          type: 'ROOM_UPDATE',
+          code: room.code,
+          game: room.game,
+          hostSeat: room.hostSeat,
+          yourSeat: -1,
+          youHost: false,
+          teamMode: room.teamMode,
+          seats: getRoomSeats(room)
+        });
+      }
+      return;
+    }
+    if (room.started) { sendJSON(client, { type: 'ERROR', message: 'Match already started! Use SPECTATE.' }); return; }
     if (room.clients.size >= room.maxPlayers) { sendJSON(client, { type: 'ERROR', message: `Room is full (${room.maxPlayers}/${room.maxPlayers}).` }); return; }
 
     leaveCurrentRoom(client);
@@ -143,6 +194,8 @@ function handleClientMessage(client, raw) {
     room.started = true;
     room.bombPlates = {};
     if (msg.teamMode) room.teamMode = msg.teamMode;
+    room.rounds = parseInt(msg.rounds, 10) || 3;
+    room.boardData = msg.boardData || null;
     broadcastRoom(room, { type: 'START_GAME', seats: getRoomSeats(room), teamMode: room.teamMode, rounds: parseInt(msg.rounds, 10) || 3, boardData: msg.boardData || null });
     return;
   }
