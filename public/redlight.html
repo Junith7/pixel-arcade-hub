@@ -504,8 +504,16 @@
     const fxGroup = new THREE.Group();
     scene.add(playersGroup, fxGroup);
 
-    function setupBone(clone, name) {
-      const bone = clone.getObjectByName(name);
+    function findBoneBySubstr(root, substr) {
+      let found = null;
+      root.traverse((obj) => {
+        if (!found && obj.name && obj.name.includes(substr)) found = obj;
+      });
+      return found;
+    }
+
+    function setupBone(clone, substr) {
+      const bone = findBoneBySubstr(clone, substr);
       if (!bone) return null;
       const wq = new THREE.Quaternion();
       bone.getWorldQuaternion(wq);
@@ -526,18 +534,19 @@
       clone.rotation.set(0, 0, 0);
       clone.updateMatrixWorld(true);
 
+      clone.traverse((o) => { if (o.isSkinnedMesh) o.frustumCulled = false; });
       clone.userData = {
         isGlb456: true,
-        lThigh: setupBone(clone, 'ValveBiped.Bip01_L_Thigh_55'),
-        rThigh: setupBone(clone, 'ValveBiped.Bip01_R_Thigh_52'),
-        lCalf:  setupBone(clone, 'ValveBiped.Bip01_L_Calf_54'),
-        rCalf:  setupBone(clone, 'ValveBiped.Bip01_R_Calf_51'),
-        lArm:   setupBone(clone, 'ValveBiped.Bip01_L_UpperArm_44'),
-        rArm:   setupBone(clone, 'ValveBiped.Bip01_R_UpperArm_23'),
-        lFore:  setupBone(clone, 'ValveBiped.Bip01_L_Forearm_43'),
-        rFore:  setupBone(clone, 'ValveBiped.Bip01_R_Forearm_22'),
-        spine:  setupBone(clone, 'ValveBiped.Bip01_Spine_49'),
-        head:   setupBone(clone, 'ValveBiped.Bip01_Head1_1')
+        lThigh: setupBone(clone, 'L_Thigh'),
+        rThigh: setupBone(clone, 'R_Thigh'),
+        lCalf:  setupBone(clone, 'L_Calf'),
+        rCalf:  setupBone(clone, 'R_Calf'),
+        lArm:   setupBone(clone, 'L_UpperArm'),
+        rArm:   setupBone(clone, 'R_UpperArm'),
+        lFore:  setupBone(clone, 'L_Forearm'),
+        rFore:  setupBone(clone, 'R_Forearm'),
+        spine:  setupBone(clone, 'Spine_49'),
+        head:   setupBone(clone, 'Head1')
       };
       if (isMe) {
         const ring = new THREE.Mesh(
