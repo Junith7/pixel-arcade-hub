@@ -85,8 +85,8 @@ function handleClientMessage(client, raw) {
   if (msg.type === 'CREATE') {
     leaveCurrentRoom(client);
     const code = makeRoomCode();
-    const game = ['ludo', 'snake', 'bomb', 'bingo', 'tennis', 'carrom', 'memory', 'jenga', 'connect', 'snowball', 'cuppong', 'animalstack', 'pullrope', 'zombie', 'gofish', 'redlight'].includes(msg.game) ? msg.game : 'ludo';
-    const maxPlayers = game === 'redlight' ? 10 : ((game === 'bomb' || game === 'memory' || game === 'jenga' || game === 'connect' || game === 'snowball' || game === 'pullrope') ? 2 : 4);
+    const game = ['ludo', 'snake', 'bomb', 'bingo', 'tennis', 'carrom', 'memory', 'jenga', 'connect', 'snowball', 'cuppong', 'animalstack', 'pullrope', 'zombie', 'gofish', 'redlight', 'draw'].includes(msg.game) ? msg.game : 'ludo';
+    const maxPlayers = (game === 'redlight' || game === 'draw') ? 10 : ((game === 'bomb' || game === 'memory' || game === 'jenga' || game === 'connect' || game === 'snowball' || game === 'pullrope') ? 2 : 4);
     const room = { code, game, maxPlayers, hostSeat: 0, started: false, teamMode: 'solo', clients: new Map(), bombPlates: {} };
     client.seat = 0; client.nick = String(msg.nick || 'PLAYER').slice(0, 12);
     client.isBot = false; client.room = room;
@@ -143,7 +143,7 @@ function handleClientMessage(client, raw) {
     room.started = true;
     room.bombPlates = {};
     if (msg.teamMode) room.teamMode = msg.teamMode;
-    broadcastRoom(room, { type: 'START_GAME', seats: getRoomSeats(room), teamMode: room.teamMode, boardData: msg.boardData || null });
+    broadcastRoom(room, { type: 'START_GAME', seats: getRoomSeats(room), teamMode: room.teamMode, rounds: parseInt(msg.rounds, 10) || 3, boardData: msg.boardData || null });
     return;
   }
 
@@ -194,6 +194,34 @@ function handleClientMessage(client, raw) {
   if (msg.type === 'MARK_UPDATE' && room.game === 'bingo') {
     const seat = typeof msg.seat === 'number' ? msg.seat : client.seat;
     broadcastRoom(room, { type: 'MARK_UPDATE', seat, marked: Array.isArray(msg.marked) ? msg.marked.slice(0, 25) : [] });
+    return;
+  }
+
+  // Tanglish Draw & Guess (8P)
+  if (msg.type === 'DRAW_WORD' && room.game === 'draw') {
+    broadcastRoom(room, { type: 'DRAW_WORD', word: String(msg.word || 'idli').slice(0, 32) });
+    return;
+  }
+  if (msg.type === 'DRAW_STROKE' && room.game === 'draw') {
+    broadcastRoom(room, {
+      type: 'DRAW_STROKE',
+      x0: Number(msg.x0) || 0, y0: Number(msg.y0) || 0,
+      x1: Number(msg.x1) || 0, y1: Number(msg.y1) || 0,
+      color: String(msg.color || '#000'), size: Number(msg.size) || 5
+    });
+    return;
+  }
+  if (msg.type === 'DRAW_CLEAR' && room.game === 'draw') {
+    broadcastRoom(room, { type: 'DRAW_CLEAR' });
+    return;
+  }
+  if (msg.type === 'DRAW_FILL' && room.game === 'draw') {
+    broadcastRoom(room, { type: 'DRAW_FILL', x: Number(msg.x) || 0, y: Number(msg.y) || 0, color: String(msg.color || '#000') });
+    return;
+  }
+  if (msg.type === 'DRAW_GUESS' && room.game === 'draw') {
+    const s = typeof msg.seat === 'number' ? msg.seat : client.seat;
+    broadcastRoom(room, { type: 'DRAW_GUESS', seat: s, guess: String(msg.guess || '').slice(0, 60) });
     return;
   }
 
@@ -329,7 +357,9 @@ const ROUTES = {
   '/gofish': 'gofish.html',
   '/gofish.html': 'gofish.html',
   '/redlight': 'redlight.html',
-  '/redlight.html': 'redlight.html'
+  '/redlight.html': 'redlight.html',
+  '/draw': 'draw.html',
+  '/draw.html': 'draw.html'
 };
 
 const server = http.createServer((req, res) => {

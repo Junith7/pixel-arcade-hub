@@ -1,0 +1,980 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>TANGLISH DRAW &amp; GUESS — 8P Party</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
+  <style>
+    :root {
+      --bg-void: #0d091a;
+      --glass-bg: rgba(18, 13, 36, 0.88);
+      --gold: #ffd036;
+      --text-main: #f9f6ee;
+      --text-dim: #a99ec9;
+    }
+
+    * { box-sizing: border-box; user-select: none; -webkit-tap-highlight-color: transparent; }
+
+    html, body {
+      margin: 0; padding: 0; width: 100%; height: 100%;
+      overflow: hidden; background: var(--bg-void); color: var(--text-main);
+      font-family: 'Silkscreen', 'Courier New', monospace;
+    }
+
+    .app-wrap {
+      position: fixed; inset: 0; display: grid;
+      grid-template-rows: auto auto 1fr auto;
+      padding: 8px; gap: 6px; max-width: 720px; margin: 0 auto;
+    }
+
+    .glass-panel {
+      background: var(--glass-bg);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      border: 2px solid rgba(255,255,255,0.2);
+      box-shadow: 0 8px 24px rgba(0,0,0,0.7);
+    }
+
+    .pause-fab {
+      position: fixed; top: 8px; right: 8px; z-index: 45;
+      width: 36px; height: 36px; padding: 0;
+      font-size: 14px; background: rgba(18,13,36,0.92);
+      border: 2px solid #ffd036; color: #ffea8a;
+      cursor: pointer; display: grid; place-items: center;
+    }
+
+    .hud-top { display: none !important; }
+    .hud-top.menu-open {
+      display: flex !important; position: fixed !important;
+      top: 50% !important; left: 50% !important; transform: translate(-50%, -50%) !important;
+      width: min(92vw, 380px) !important; flex-direction: column !important;
+      align-items: stretch !important; gap: 14px !important; padding: 20px !important;
+      z-index: 55 !important; background: rgba(18,13,36,0.97) !important;
+      border: 3px solid #ffd036 !important;
+      box-shadow: 0 20px 60px rgba(0,0,0,0.92), 0 0 0 9999px rgba(6,4,14,0.72) !important;
+    }
+    .brand { display: flex; align-items: center; gap: 10px; }
+    .brand-icon { width: 28px; height: 28px; display: grid; place-items: center; background: #ec4899; color: #fff; border: 2px solid #fff; font-size: 16px; }
+    .brand-title { font-family: 'Press Start 2P', monospace; font-size: 10px; color: #ffea8a; }
+    .brand-sub { font-size: 10px; color: var(--text-dim); margin-top: 2px; }
+    .top-btns { display: flex; flex-direction: column; gap: 8px; width: 100%; }
+
+    .px-btn {
+      font-family: 'Silkscreen', monospace; font-weight: 700; font-size: 11px;
+      padding: 8px 10px; background: rgba(44,34,78,0.85); color: var(--text-main);
+      border: 2px solid rgba(180,165,230,0.42); box-shadow: 0 3px 0 #090612;
+      cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    }
+    .px-btn.gold { background: linear-gradient(180deg, #ffd75e, #d48e15); color: #211000; border-color: #fff6be; }
+    .px-btn.cyan { background: linear-gradient(180deg, #38bdf8, #156eb8); color: #fff; border-color: #bae6fd; }
+
+    /* Top Word & Timer Bar */
+    .word-bar {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+      padding: 7px 10px; margin-right: 42px;
+    }
+    .word-hint {
+      font-family: 'Press Start 2P', monospace; font-size: clamp(10px, 2.8vw, 13px);
+      color: #ffea8a; letter-spacing: 2px; text-align: center; flex: 1;
+    }
+    .timer-pill {
+      font-family: 'Press Start 2P', monospace; font-size: 10px; color: #4ade80;
+      padding: 4px 8px; background: rgba(0,0,0,0.45); border: 1px solid #4ade80;
+    }
+
+    /* Collapsible Scorecard Bar (Hidden by Default, Tap "SCORE ▼" to Toggle) */
+    .score-wrap { display: flex; flex-direction: column; gap: 4px; }
+    .score-toggle-btn {
+      width: 100%; padding: 6px 10px; font-family: 'Press Start 2P', monospace; font-size: 9px;
+      color: #ffea8a; background: rgba(18, 13, 36, 0.9);
+      border: 2px solid rgba(255, 208, 54, 0.55); cursor: pointer;
+      display: flex; align-items: center; justify-content: space-between;
+    }
+    .players-strip {
+      display: none; flex-direction: column; gap: 4px; max-height: 140px; overflow-y: auto; padding: 6px 8px;
+    }
+    .players-strip.open { display: flex; }
+    .p-chip {
+      padding: 5px 8px; font-size: 11px;
+      background: rgba(10,8,24,0.85); border: 2px solid rgba(255,255,255,0.16);
+      display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    }
+    .p-chip.drawing { border-color: #ffd036; box-shadow: 0 0 10px rgba(255,208,54,0.4); }
+    .p-chip.guessed { border-color: #4ade80; background: rgba(20,83,45,0.65); }
+
+    /* Drawing Board Area */
+    .board-wrap {
+      position: relative; display: flex; flex-direction: column; min-height: 0; gap: 6px;
+    }
+    #drawCanvas {
+      width: 100%; flex: 1; min-height: 180px;
+      background: #ffffff; border: 3px solid #ffd036;
+      touch-action: none; display: block; cursor: crosshair;
+    }
+
+    .draw-tools {
+      display: flex; align-items: center; justify-content: space-between; gap: 6px;
+      padding: 6px 8px; flex-wrap: wrap;
+    }
+    .swatch-row { display: flex; gap: 5px; align-items: center; flex-wrap: wrap; }
+    .swatch {
+      width: 22px; height: 22px; border: 2px solid #fff; cursor: pointer;
+    }
+    .swatch.active { transform: scale(1.18); border-color: #ffd036; box-shadow: 0 0 8px #ffd036; }
+
+    /* Chat & Guess Input */
+    .guess-dock {
+      display: flex; flex-direction: column; gap: 5px;
+    }
+    .chat-log {
+      height: 68px; overflow-y: auto; padding: 6px 8px; font-size: 11px;
+      display: flex; flex-direction: column; gap: 2px;
+    }
+    .chat-line.ok { color: #4ade80; font-weight: 700; }
+    .guess-row { display: flex; gap: 6px; }
+    .guess-inp {
+      flex: 1; padding: 9px 10px; background: rgba(8,6,18,0.92);
+      border: 2px solid #38bdf8; color: #fff;
+      font-family: 'Silkscreen', monospace; font-size: 13px; outline: none;
+      user-select: text;
+    }
+
+    /* Word Choice Overlay */
+    .word-pick-box {
+      position: absolute; inset: 0; z-index: 15;
+      background: rgba(10, 7, 22, 0.9); backdrop-filter: blur(6px);
+      display: none; flex-direction: column; align-items: center; justify-content: center; gap: 10px; padding: 16px;
+      text-align: center;
+    }
+    .word-pick-box.open { display: flex; }
+
+    /* Gate, Countdown & Pause */
+    .gate-overlay {
+      position: fixed; inset: 0; z-index: 60; background: rgba(6,4,14,0.85); backdrop-filter: blur(10px);
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .gate-overlay.open { display: flex; }
+    .gate-card {
+      width: 100%; max-width: 390px; text-align: center; background: rgba(18,13,36,0.96);
+      border: 3px solid var(--gold); padding: 24px 20px; box-shadow: 0 18px 48px rgba(0,0,0,0.85);
+    }
+    .countdown-num { font-family: 'Press Start 2P', monospace; font-size: 64px; color: #ffea8a; text-shadow: 4px 4px 0 #4d2c00; animation: cdPop 0.5s steps(4); }
+    @keyframes cdPop { 0% { transform: scale(1.6); opacity: 0.4; } 100% { transform: scale(1); opacity: 1; } }
+
+    .remote-pause-banner {
+      position: fixed; inset: 0; z-index: 54; background: rgba(6,4,14,0.72); backdrop-filter: blur(6px);
+      display: none; align-items: center; justify-content: center; padding: 16px;
+    }
+    .remote-pause-banner.open { display: flex; }
+    .remote-pause-card { text-align: center; background: rgba(18,13,36,0.96); border: 3px solid #ffd036; padding: 22px 24px; max-width: 340px; width: 100%; }
+
+    .modal-backdrop {
+      position: fixed; inset: 0; background: rgba(6,4,12,0.8); backdrop-filter: blur(6px);
+      display: none; align-items: center; justify-content: center; padding: 16px; z-index: 50;
+    }
+    .modal-backdrop.open { display: flex; }
+    .modal-box { width: 100%; max-width: 440px; background: rgba(18,13,36,0.96); border: 3px solid var(--gold); padding: 18px; max-height: 90vh; overflow-y: auto; }
+    .modal-title { font-family: 'Press Start 2P', monospace; font-size: 13px; color: #ffea8a; margin: 0 0 12px 0; }
+    .px-field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 9px; }
+    .px-field label { font-size: 11px; color: var(--text-dim); }
+    .px-input { width: 100%; padding: 7px 9px; background: rgba(8,6,18,0.9); border: 2px solid rgba(255,255,255,0.22); color: #fff; font-family: 'Silkscreen', monospace; font-size: 12px; outline: none; user-select: text; }
+    .online-status { padding: 8px; background: rgba(8,6,18,0.8); border: 2px solid rgba(255,255,255,0.15); font-size: 11px; color: #a5f3fc; margin-top: 8px; min-height: 32px; }
+    .setup-row { display: flex; align-items: center; justify-content: space-between; padding: 6px 9px; background: rgba(38,29,64,0.7); border: 2px solid rgba(255,255,255,0.14); font-size: 11px; margin-top: 5px; }
+    .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+  </style>
+</head>
+<body>
+  <div class="app-wrap">
+    <div class="word-bar glass-panel">
+      <div class="word-hint" id="wordHint">_ _ _ _ _</div>
+      <div class="timer-pill" id="timerPill">60s</div>
+    </div>
+
+    <div class="score-wrap">
+      <button class="score-toggle-btn" id="btnToggleScore">
+        <span id="scoreRoundLbl">📊 SCORE • RD 1/3</span>
+        <span id="scoreArrow">▼</span>
+      </button>
+      <div class="players-strip glass-panel" id="playersStrip"></div>
+    </div>
+
+    <div class="board-wrap">
+      <canvas id="drawCanvas"></canvas>
+      <div class="draw-tools glass-panel" id="drawTools">
+        <div class="swatch-row" id="swatchRow"></div>
+        <div style="display:flex; gap:5px;">
+          <button class="px-btn" id="btnSize">✏️ M</button>
+          <button class="px-btn" id="btnFill" title="Bucket Fill">🪣</button>
+          <button class="px-btn" id="btnEraser" title="Eraser">🧽</button>
+          <button class="px-btn" id="btnClear">🗑</button>
+        </div>
+      </div>
+
+      <div class="word-pick-box" id="wordPickBox">
+        <div style="font-family:'Press Start 2P',monospace; font-size:11px; color:#ffea8a;">PICK A TANGLISH WORD TO DRAW!</div>
+        <div id="wordChoices" style="display:flex; flex-direction:column; gap:8px; width:min(80%, 260px);"></div>
+      </div>
+    </div>
+
+    <div class="guess-dock">
+      <div class="chat-log glass-panel" id="chatLog"></div>
+      <div class="guess-row" id="guessRow">
+        <input class="guess-inp" id="inpGuess" placeholder="Type Tanglish guess (e.g. idli, naai)..." autocomplete="off" />
+        <button class="px-btn gold" id="btnSendGuess">SEND ▶</button>
+      </div>
+    </div>
+  </div>
+
+  <header class="hud-top glass-panel">
+    <div class="brand">
+      <div class="brand-icon">🎨</div>
+      <div>
+        <div class="brand-title">TANGLISH DRAW &amp; GUESS</div>
+        <div class="brand-sub" id="modeBadge">488+ WORDS • UP TO 10 PLAYERS</div>
+      </div>
+    </div>
+    <div class="top-btns">
+      <button class="px-btn gold" id="btnResumeMenu">▶ RESUME</button>
+      <button class="px-btn" id="btnMainMenu">🏠 MAIN MENU</button>
+      <button class="px-btn cyan" id="btnOnline">🌐 ONLINE (10P)</button>
+      <button class="px-btn" id="btnSound">🔊 SFX</button>
+      <button class="px-btn gold" id="btnNewGame">✦ NEW GAME</button>
+    </div>
+  </header>
+
+  <!-- Play Gate & 3-2-1 Countdown -->
+  <div class="gate-overlay open" id="gateOverlay">
+    <div class="gate-card" id="gateStartBox">
+      <div style="font-size:38px; margin-bottom:10px;">🎨✏️🗣️</div>
+      <h2 class="modal-title" style="margin-bottom:8px;">TANGLISH DRAW &amp; GUESS</h2>
+      <div style="font-size:12px; color:#a99ec9; margin-bottom:14px;">488+ Tanglish Words • Draw &amp; Guess Fast!<br/>Up to 10 Players Online or VS Bots!</div>
+      <button class="px-btn gold" id="btnGatePlay" style="width:100%; justify-content:center; padding:13px; font-family:'Press Start 2P',monospace; font-size:13px;">▶ PLAY</button>
+      <button class="px-btn cyan" id="btnGateOnline" style="width:100%; justify-content:center; margin-top:8px; padding:11px; font-family:'Press Start 2P',monospace; font-size:11px;">🌐 ONLINE (10P)</button>
+    </div>
+    <div class="gate-card" id="gateCountdownBox" style="display:none; background:transparent; border:none; box-shadow:none;">
+      <div class="countdown-num" id="countdownNum">3</div>
+    </div>
+  </div>
+
+  <div class="remote-pause-banner" id="remotePauseBanner">
+    <div class="remote-pause-card">
+      <div style="font-size:32px; margin-bottom:8px;">⏸</div>
+      <div class="modal-title" id="remotePauseText" style="margin-bottom:14px;">PAUSED BY PLAYER</div>
+      <button class="px-btn gold" id="btnRemoteResume" style="width:100%; justify-content:center;">▶ RESUME</button>
+    </div>
+  </div>
+
+  <!-- Online + Bot Lobby Modal (Up to 8 Players!) -->
+  <div class="modal-backdrop" id="onlineModal">
+    <div class="modal-box">
+      <h2 class="modal-title">🌐 ONLINE DRAW &amp; GUESS (10P)</h2>
+      <div class="px-field">
+        <label for="inpNick">YOUR NICKNAME</label>
+        <input class="px-input" id="inpNick" maxlength="12" value="ARTIST" />
+      </div>
+      <div class="px-field">
+        <label for="inpServer">SERVER URL (AUTO-FILLED ON WEBSITE)</label>
+        <input class="px-input" id="inpServer" placeholder="wss://your-server.onrender.com" />
+      </div>
+      <div style="display:flex; gap:8px; align-items:flex-end;">
+        <div class="px-field" style="flex:1; margin-bottom:0;">
+          <label for="inpRoom">ROOM CODE</label>
+          <input class="px-input" id="inpRoom" maxlength="4" placeholder="ABCD" style="text-transform:uppercase;" />
+        </div>
+        <button class="px-btn cyan" id="btnJoinRoom">JOIN</button>
+        <button class="px-btn gold" id="btnCreateRoom">CREATE</button>
+      </div>
+      <div class="px-field" id="roundsField" style="margin-top:8px;">
+        <label for="selRounds">ROUNDS (3 TO 10)</label>
+        <select class="px-input" id="selRounds">
+          <option value="3" selected>3 ROUNDS</option>
+          <option value="4">4 ROUNDS</option>
+          <option value="5">5 ROUNDS</option>
+          <option value="6">6 ROUNDS</option>
+          <option value="7">7 ROUNDS</option>
+          <option value="8">8 ROUNDS</option>
+          <option value="9">9 ROUNDS</option>
+          <option value="10">10 ROUNDS</option>
+        </select>
+      </div>
+      <div class="online-status" id="onlineStatus">Up to 10 players! Create or Join a room.</div>
+      <div id="onlineLobbyList"></div>
+      <div class="modal-actions">
+        <button class="px-btn cyan" id="btnAddBot" style="display:none;">🤖 + ADD BOT</button>
+        <button class="px-btn" id="btnCloseOnline">CLOSE</button>
+        <button class="px-btn gold" id="btnStartOnline" style="display:none;">START MATCH ▶</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Winner Modal -->
+  <div class="modal-backdrop" id="winnerModal">
+    <div class="modal-box" style="text-align:center;">
+      <div style="font-size:42px; margin-bottom:8px;">🏆🎨</div>
+      <h2 class="modal-title" id="winnerTitle">MATCH OVER!</h2>
+      <div style="font-size:12px; color:#a99ec9; margin-bottom:14px; line-height:1.5;" id="winnerSub">Final Scores</div>
+      <div class="modal-actions" style="justify-content:center;">
+        <button class="px-btn gold" id="btnPlayAgain">PLAY AGAIN ▶</button>
+      </div>
+    </div>
+  </div>
+
+  <button class="pause-fab" id="pauseFab" title="Menu / Pause">⏸</button>
+
+  <script>
+  (() => {
+    'use strict';
+
+    // 156 Everyday Tanglish Words (Food, Animals, Objects, Nature, Vehicles, Fun)
+    const TANGLISH_WORDS = [
+      'idli', 'dosai', 'vada', 'biryani', 'sambar', 'rasam', 'parotta', 'pongal', 'chutney', 'kaapi',
+      'tea', 'murukku', 'jalebi', 'laddu', 'pazham', 'maanga', 'thenga', 'karumbu', 'appalam', 'puttu',
+      'payasam', 'poori', 'halwa', 'panipuri', 'kulfi', 'kesari', 'bajji', 'bonda', 'athirasam', 'sevu',
+      'thayir', 'mooru', 'paal', 'vennai', 'neyyi', 'thakkali', 'vengayam', 'urulaikizhangu', 'kathirikkai', 'vendaikkai',
+      'murungaikkai', 'poosanikkai', 'suraikkai', 'peerkangai', 'keerai', 'kothamalli', 'karuveppilai', 'inji', 'poondu', 'milagai',
+      'elumbu', 'muttai', 'kari', 'meenkuzhambu', 'karuvadu', 'uppuma', 'kozhukattai', 'sundal', 'pori', 'kadalai',
+      'ellu', 'vellam', 'sarkarai', 'uppu', 'puli', 'elakkai', 'pattai', 'krambu', 'manjal', 'milagu',
+      'jeeragam', 'kadugu', 'vendhayam', 'maavu', 'arisi', 'godhumai', 'ragi', 'kambu', 'cholam', 'varagu',
+      'thosai', 'appam', 'idiappam', 'adhirasam', 'poli', 'boondi', 'mysorepak', 'gulabjamun', 'rava', 'semiya',
+      'elaneer', 'nungu', 'sarbath', 'jigarthanda', 'badampaal', 'rose milk', 'panagam', 'vathal', 'oorugai', 'thokku',
+      'vaazhaipazham', 'palaapazham', 'koyya', 'seetha', 'nellikai', 'elanthai', 'naaval', 'vilampazham', 'annachi', 'tharboosani',
+      'naai', 'poonai', 'yaanai', 'singam', 'maadu', 'aadu', 'kuthirai', 'kazhudhai', 'kurangu', 'paambu',
+      'meenu', 'kozhi', 'kaaka', 'kili', 'mayil', 'kuruvi', 'erumbu', 'kosu', 'ee', 'aamai',
+      'thavalai', 'nandu', 'ottagam', 'maan', 'eli', 'mudhalai', 'kuyil', 'vannathupoochi', 'karadi', 'annil',
+      'palli', 'poochi', 'silandhi', 'thelu', 'nari', 'onai', 'panri', 'erumai', 'seval', 'vaathu',
+      'puraa', 'aandhai', 'kazhugu', 'kokku', 'narai', 'maramkothi', 'singapuli', 'chiruthai', 'kudhirai', 'suraa',
+      'thimingalam', 'iraal', 'naththai', 'attaipoochi', 'karappanpoochi', 'minminipoochi', 'vandu', 'theni', 'kullari', 'kaattu maadu',
+      'velladu', 'semmari', 'naaikutty', 'poonaikutty', 'kandru', 'pasu', 'kaalai', 'otragai', 'vellai eli', 'veedu',
+      'kudai', 'kannadi', 'watch', 'phone', 'tv', 'fan', 'bulb', 'kattil', 'naarkali', 'mesai',
+      'kadhavu', 'jannal', 'paanai', 'karandi', 'thattu', 'glass', 'bottle', 'bag', 'puthagam', 'pen',
+      'pencil', 'rubber', 'scale', 'kathi', 'vilakku', 'kudam', 'seepu', 'soap', 'towel', 'brush',
+      'chappal', 'shoe', 'sattai', 'veshti', 'saree', 'thoppi', 'valaiyal', 'modhiram', 'saavi', 'poottu',
+      'koodai', 'bucket', 'mug', 'thalaiani', 'porvai', 'suttigal', 'aani', 'ulakkai', 'ammikkal', 'aattukkal',
+      'arivaal', 'kodali', 'mannvetti', 'kadappara', 'thoorigai', 'thookku', 'satti', 'vadachatti', 'thosai kal', 'idli paanai',
+      'kuthuvilakku', 'agalvilakku', 'kamatchi', 'mani', 'sangu', 'oothuvathi', 'soodam', 'pottu', 'kungumam', 'santhanam',
+      'viboothi', 'thali', 'metti', 'kolusu', 'ottiyanam', 'jhumka', 'mookkathi', 'kammalu', 'maalai', 'poo maalai',
+      'koondhal', 'jadai', 'ribbon', 'clip', 'kannadi potti', 'almirah', 'petti', 'kanni', 'kambi', 'kayiru',
+      'thuni', 'pavadai', 'chudidhar', 'baniyan', 'lungi', 'thundu', 'kuttai', 'kuzhai', 'paai', 'thazhpaal',
+      'padikattu', 'mottai maadi', 'koorai', 'suvar', 'thinnai', 'vaasal', 'kolam', 'thoranam', 'aalayam', 'gopuram',
+      'theru', 'sandhu', 'kuttam', 'kulam', 'kenaru', 'aaru', 'anaikattu', 'cycle', 'bike', 'auto',
+      'bus', 'lorry', 'train', 'kappal', 'padagu', 'aeroplane', 'helicopter', 'tractor', 'car', 'scooter',
+      'rocket', 'ambulance', 'mattuvandi', 'kuthiraivandi', 'ther', 'pallakku', 'rickshaw', 'van', 'jeep', 'metro',
+      'paravaikappal', 'neermoozhgi', 'sooriyan', 'nilaa', 'natchathiram', 'megam', 'mazhai', 'minnal', 'vanavil', 'maram',
+      'poo', 'ilai', 'malai', 'kadal', 'neruppu', 'pukai', 'mannu', 'kal', 'kadarkarai', 'kovil',
+      'kadu', 'thottam', 'vayal', 'varappu', 'thoppu', 'paarai', 'aruvi', 'kaathu', 'puyal', 'pani',
+      'veyil', 'nizhal', 'iruttu', 'velicham', 'alaimagal', 'theevu', 'palai', 'kugan', 'sedi', 'kodi',
+      'ver', 'thandu', 'kilai', 'mottu', 'pookkal', 'mullu', 'pul', 'paasi', 'kalan', 'thengai',
+      'panaimaram', 'vaazhaimaram', 'aalamaram', 'arasamaram', 'veppamaram', 'thennaimaram', 'malli', 'roja', 'thamarai', 'sembaruthi',
+      'kanagambaram', 'marikozhundhu', 'thulasi', 'vilvam', 'arugampul', 'thalai', 'mudi', 'kannu', 'mookku', 'vaai',
+      'pallu', 'naakku', 'kaadhu', 'kazhuthu', 'thol', 'kai', 'viral', 'nagam', 'nenju', 'vayiru',
+      'mudhugu', 'kaal', 'paadham', 'mutti', 'udhadu', 'meesai', 'thaadi', 'puruvam', 'kannam', 'netri',
+      'raja', 'rani', 'police', 'doctor', 'peyi', 'robot', 'pappa', 'thatha', 'paati', 'appa',
+      'amma', 'anna', 'akka', 'thambi', 'thangai', 'nanban', 'vathiyar', 'vivasayi', 'samayalkarar', 'thiruudan',
+      'manthiri', 'veeran', 'pambatti', 'kodangi', 'poosari', 'velaikaran', 'kuzhandhai', 'manappen', 'maappillai', 'ball',
+      'bat', 'pattaasu', 'balloon', 'gift', 'guitar', 'melam', 'camera', 'flag', 'parai', 'nadhaswaram',
+      'thavil', 'veena', 'mirudhangam', 'pullanguzhal', 'kottai', 'goli', 'pambaram', 'kattam', 'pallanguzhi', 'kabaddi',
+      'dhayam', 'pattam', 'oonjal', 'sarakku', 'mayilpeeli', 'kovilmani', 'kummi', 'kolattam', 'karagattam', 'silambam',
+      'jallikattu', 'rekla', 'pongal paanai', 'karumbu kattu', 'deepam', 'akal', 'vanavedikkai', 'mathappu', 'chakram', 'kambi mathappu',
+      'atom bomb', 'saravedi', 'laddu koodai', 'theertham', 'prasadham', 'kalasam', 'kodi maram', 'ratham'
+    ];
+
+    // Bot Sketch Templates for Solo/Bot Drawing Turns (simple recognizable drawings!)
+    const BOT_SKETCHES = {
+      sooriyan: (c, w, h) => {
+        c.strokeStyle = '#eab308'; c.lineWidth = 5;
+        c.beginPath(); c.arc(w*0.5, h*0.48, 42, 0, Math.PI*2); c.stroke();
+        for (let i = 0; i < 8; i++) {
+          const a = (i * Math.PI) / 4;
+          c.beginPath(); c.moveTo(w*0.5 + Math.cos(a)*54, h*0.48 + Math.sin(a)*54);
+          c.lineTo(w*0.5 + Math.cos(a)*76, h*0.48 + Math.sin(a)*76); c.stroke();
+        }
+      },
+      veedu: (c, w, h) => {
+        c.strokeStyle = '#0f172a'; c.lineWidth = 5;
+        c.strokeRect(w*0.35, h*0.46, w*0.3, h*0.35);
+        c.beginPath(); c.moveTo(w*0.3, h*0.46); c.lineTo(w*0.5, h*0.2); c.lineTo(w*0.7, h*0.46); c.closePath(); c.stroke();
+        c.strokeRect(w*0.46, h*0.6, w*0.08, h*0.21);
+      },
+      maram: (c, w, h) => {
+        c.strokeStyle = '#78350f'; c.lineWidth = 10;
+        c.beginPath(); c.moveTo(w*0.5, h*0.85); c.lineTo(w*0.5, h*0.5); c.stroke();
+        c.strokeStyle = '#16a34a'; c.lineWidth = 6;
+        c.beginPath(); c.arc(w*0.5, h*0.38, 46, 0, Math.PI*2); c.stroke();
+      },
+      meenu: (c, w, h) => {
+        c.strokeStyle = '#0284c7'; c.lineWidth = 5;
+        c.beginPath(); c.ellipse(w*0.46, h*0.5, 58, 30, 0, 0, Math.PI*2); c.stroke();
+        c.beginPath(); c.moveTo(w*0.46+58, h*0.5); c.lineTo(w*0.46+90, h*0.35); c.lineTo(w*0.46+90, h*0.65); c.closePath(); c.stroke();
+        c.beginPath(); c.arc(w*0.46-32, h*0.46, 4, 0, Math.PI*2); c.stroke();
+      },
+      kudai: (c, w, h) => {
+        c.strokeStyle = '#dc2626'; c.lineWidth = 5;
+        c.beginPath(); c.arc(w*0.5, h*0.45, 58, Math.PI, 0); c.closePath(); c.stroke();
+        c.strokeStyle = '#0f172a';
+        c.beginPath(); c.moveTo(w*0.5, h*0.45); c.lineTo(w*0.5, h*0.8); c.arc(w*0.5+10, h*0.8, 10, Math.PI, 0, true); c.stroke();
+      },
+      nilaa: (c, w, h) => {
+        c.strokeStyle = '#eab308'; c.lineWidth = 5;
+        c.beginPath(); c.arc(w*0.5, h*0.5, 48, 0.5, Math.PI*1.6); c.stroke();
+      },
+      balloon: (c, w, h) => {
+        c.strokeStyle = '#ec4899'; c.lineWidth = 5;
+        c.beginPath(); c.ellipse(w*0.5, h*0.38, 36, 46, 0, 0, Math.PI*2); c.stroke();
+        c.strokeStyle = '#0f172a'; c.lineWidth = 3;
+        c.beginPath(); c.moveTo(w*0.5, h*0.38+46); c.lineTo(w*0.48, h*0.85); c.stroke();
+      },
+      cake: (c, w, h) => {
+        c.strokeStyle = '#be185d'; c.lineWidth = 5;
+        c.strokeRect(w*0.34, h*0.5, w*0.32, h*0.28);
+        c.strokeStyle = '#eab308';
+        c.beginPath(); c.moveTo(w*0.5, h*0.5); c.lineTo(w*0.5, h*0.34); c.stroke();
+      }
+    };
+
+    class DrawAudio {
+      constructor() { this.ctx = null; this.enabled = true; }
+      init() {
+        if (!this.ctx) {
+          const AC = window.AudioContext || window.webkitAudioContext;
+          if (AC) this.ctx = new AC();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume().catch(() => {});
+      }
+      tone(freq, dur, type = 'square', vol = 0.09, slide = null, delay = 0) {
+        if (!this.enabled) return;
+        this.init(); if (!this.ctx) return;
+        const t = this.ctx.currentTime + delay, osc = this.ctx.createOscillator(), g = this.ctx.createGain();
+        osc.type = type; osc.frequency.setValueAtTime(freq, t);
+        if (slide) osc.frequency.exponentialRampToValueAtTime(slide, t + dur);
+        g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+        osc.connect(g); g.connect(this.ctx.destination);
+        osc.start(t); osc.stop(t + dur + 0.01);
+      }
+      correct() { [523, 659, 784].forEach((f, i) => this.tone(f, 0.09, 'square', 0.11, null, i * 0.06)); }
+      tick() { this.tone(440, 0.04, 'triangle', 0.06); }
+      countdown(go) { this.tone(go ? 880 : 440, go ? 0.2 : 0.1, 'square', 0.13); }
+      win() { [523, 659, 784, 1046].forEach((f, i) => this.tone(f, 0.15, 'square', 0.14, null, i * 0.09)); }
+    }
+    const sfx = new DrawAudio();
+
+    const COLORS = ['#0f172a', '#ef4444', '#2563eb', '#16a34a', '#eab308', '#f97316', '#9333ea', '#78350f'];
+    const canvas = document.getElementById('drawCanvas');
+    const ctx = canvas.getContext('2d');
+
+    function resizeCanvas() {
+      const rect = canvas.getBoundingClientRect();
+      if (rect.width > 0 && rect.height > 0) {
+        const tmp = document.createElement('canvas');
+        tmp.width = canvas.width; tmp.height = canvas.height;
+        if (canvas.width > 0) tmp.getContext('2d').drawImage(canvas, 0, 0);
+        canvas.width = Math.floor(rect.width);
+        canvas.height = Math.floor(rect.height);
+        ctx.fillStyle = '#ffffff';
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        if (tmp.width > 0) ctx.drawImage(tmp, 0, 0, canvas.width, canvas.height);
+      }
+    }
+    window.addEventListener('resize', resizeCanvas);
+
+    let brush = { color: COLORS[0], size: 5, sizes: [3, 6, 12], sizeIdx: 1, eraser: false, fill: false };
+    document.getElementById('swatchRow').innerHTML = COLORS.map((c, i) =>
+      `<div class="swatch ${i === 0 ? 'active' : ''}" data-col="${c}" style="background:${c};"></div>`
+    ).join('');
+    document.querySelectorAll('.swatch').forEach(el => el.addEventListener('click', () => {
+      brush.eraser = false; brush.color = el.dataset.col;
+      document.getElementById('btnEraser').classList.remove('gold');
+      document.querySelectorAll('.swatch').forEach(x => x.classList.toggle('active', x === el));
+    }));
+    document.getElementById('btnSize').addEventListener('click', (e) => {
+      brush.sizeIdx = (brush.sizeIdx + 1) % 3;
+      brush.size = brush.sizes[brush.sizeIdx];
+      e.currentTarget.textContent = ['✏️ S', '✏️ M', '✏️ L'][brush.sizeIdx];
+    });
+    document.getElementById('btnFill').addEventListener('click', (e) => {
+      brush.fill = !brush.fill;
+      if (brush.fill) brush.eraser = false;
+      e.currentTarget.classList.toggle('gold', brush.fill);
+      document.getElementById('btnEraser').classList.toggle('gold', brush.eraser);
+    });
+    document.getElementById('btnEraser').addEventListener('click', (e) => {
+      brush.eraser = !brush.eraser;
+      if (brush.eraser) brush.fill = false;
+      e.currentTarget.classList.toggle('gold', brush.eraser);
+      document.getElementById('btnFill').classList.toggle('gold', brush.fill);
+    });
+    document.getElementById('btnClear').addEventListener('click', () => {
+      if (!isMyDrawTurn()) return;
+      clearBoard();
+      if (state.onlineMode) sendWS({ type: 'DRAW_CLEAR' });
+    });
+
+    function clearBoard() {
+      ctx.fillStyle = '#ffffff';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+    }
+
+    function hexToRgb(hex) {
+      const h = hex.replace('#', '');
+      const n = parseInt(h.length === 3 ? h.split('').map(c => c + c).join('') : h, 16);
+      return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+    }
+
+    function floodFill(nx, ny, hexColor) {
+      const w = canvas.width, h = canvas.height;
+      const sx = Math.max(0, Math.min(w - 1, Math.floor(nx * w)));
+      const sy = Math.max(0, Math.min(h - 1, Math.floor(ny * h)));
+      const img = ctx.getImageData(0, 0, w, h);
+      const data = img.data;
+      const idx0 = (sy * w + sx) * 4;
+      const sr = data[idx0], sg = data[idx0 + 1], sb = data[idx0 + 2];
+      const [fr, fg, fb] = hexToRgb(hexColor);
+      if (Math.abs(sr - fr) < 8 && Math.abs(sg - fg) < 8 && Math.abs(sb - fb) < 8) return;
+
+      const tol = 36;
+      const visited = new Uint8Array(w * h);
+      const stack = new Int32Array(w * h);
+      let top = 0;
+      stack[top++] = sy * w + sx;
+      visited[sy * w + sx] = 1;
+
+      while (top > 0) {
+        const pos = stack[--top];
+        const p4 = pos * 4;
+        data[p4] = fr; data[p4 + 1] = fg; data[p4 + 2] = fb; data[p4 + 3] = 255;
+
+        const px = pos % w, py = (pos / w) | 0;
+        const neighbors = [
+          px > 0 ? pos - 1 : -1,
+          px < w - 1 ? pos + 1 : -1,
+          py > 0 ? pos - w : -1,
+          py < h - 1 ? pos + w : -1
+        ];
+        for (let k = 0; k < 4; k++) {
+          const nb = neighbors[k];
+          if (nb >= 0 && !visited[nb]) {
+            const n4 = nb * 4;
+            if (Math.abs(data[n4] - sr) <= tol && Math.abs(data[n4 + 1] - sg) <= tol && Math.abs(data[n4 + 2] - sb) <= tol) {
+              visited[nb] = 1;
+              stack[top++] = nb;
+            }
+          }
+        }
+      }
+      ctx.putImageData(img, 0, 0);
+    }
+
+    function drawSegment(nx0, ny0, nx1, ny1, col, sz) {
+      ctx.strokeStyle = col;
+      ctx.lineWidth = sz;
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.beginPath();
+      ctx.moveTo(nx0 * canvas.width, ny0 * canvas.height);
+      ctx.lineTo(nx1 * canvas.width, ny1 * canvas.height);
+      ctx.stroke();
+    }
+
+    let state = {
+      onlineMode: false,
+      mySeat: 0,
+      players: [], // { seat, name, isBot, score, guessed }
+      drawerIdx: 0,
+      round: 1,
+      maxRounds: 3,
+      usedWords: new Set(),
+      word: '',
+      hintIndices: [],
+      timeLeft: 60,
+      phase: 'PICKING', // PICKING | DRAWING | ROUND_END | GAME_OVER
+      timerId: null,
+      botInterval: null
+    };
+    let net = { ws: null, roomCode: null, isHost: false, mySeat: 0 };
+
+    function isMyDrawTurn() {
+      if (state.phase !== 'DRAWING' || window.__GAME_PAUSED) return false;
+      const d = state.players[state.drawerIdx];
+      return d && !d.isBot && d.seat === state.mySeat;
+    }
+
+    function addChat(txt, isOk = false) {
+      const log = document.getElementById('chatLog');
+      const div = document.createElement('div');
+      div.className = 'chat-line' + (isOk ? ' ok' : '');
+      div.textContent = txt;
+      log.appendChild(div);
+      log.scrollTop = log.scrollHeight;
+    }
+
+    function startMatch(onlineSeats = null, roundsCount = 3) {
+      state.onlineMode = !!onlineSeats;
+      state.round = 1;
+      state.maxRounds = Math.max(3, Math.min(10, roundsCount || 3));
+      state.usedWords = new Set();
+      state.drawerIdx = 0;
+      document.getElementById('playersStrip').classList.remove('open');
+      document.getElementById('scoreArrow').textContent = '▼';
+      document.getElementById('chatLog').innerHTML = '';
+      document.getElementById('winnerModal').classList.remove('open');
+
+      if (onlineSeats) {
+        state.mySeat = net.mySeat;
+        state.players = onlineSeats.map(s => ({ seat: s.seat, name: s.nick, isBot: !!s.isBot, score: 0, guessed: false }));
+      } else {
+        state.mySeat = 0;
+        state.players = [
+          { seat: 0, name: 'YOU', isBot: false, score: 0, guessed: false },
+          { seat: 1, name: 'BOT-RAJ', isBot: true, score: 0, guessed: false },
+          { seat: 2, name: 'BOT-PRIYA', isBot: true, score: 0, guessed: false },
+          { seat: 3, name: 'BOT-KARTHIK', isBot: true, score: 0, guessed: false }
+        ];
+      }
+
+      resizeCanvas();
+      startTurn();
+    }
+
+    function renderStrip() {
+      document.getElementById('scoreRoundLbl').textContent = `📊 SCORE • RD ${state.round}/${state.maxRounds}`;
+      document.getElementById('playersStrip').innerHTML = state.players.map((p, idx) => {
+        const cls = ['p-chip', idx === state.drawerIdx ? 'drawing' : '', p.guessed ? 'guessed' : ''].filter(Boolean).join(' ');
+        const icon = idx === state.drawerIdx ? '✏️' : (p.guessed ? '✅' : '🗣️');
+        return `<div class="${cls}"><span>${icon} ${p.name}</span><b style="color:#ffd036;">${p.score}</b></div>`;
+      }).join('');
+    }
+
+    function maskWord(w, revealCount = 0) {
+      const activeHints = state.hintIndices.slice(0, revealCount);
+      return w.split('').map((ch, idx) => {
+        if (ch === ' ') return '  ';
+        if (activeHints.includes(idx)) return ch.toUpperCase();
+        return '_';
+      }).join(' ');
+    }
+
+    function updateWordBar() {
+      const d = state.players[state.drawerIdx];
+      const amDrawer = d && d.seat === state.mySeat && !d.isBot;
+      const hintEl = document.getElementById('wordHint');
+      if (state.phase === 'PICKING') {
+        hintEl.textContent = `${d.name} PICKING WORD...`;
+      } else if (amDrawer || state.phase === 'ROUND_END') {
+        hintEl.textContent = state.word.toUpperCase();
+      } else {
+        const letterCount = state.word.replace(/\s+/g, '').length;
+        let revealCount = 0;
+        if (state.timeLeft <= 50) revealCount = 1;
+        if (state.timeLeft <= 20 && letterCount >= 4) revealCount = 2;
+        hintEl.textContent = maskWord(state.word, revealCount);
+      }
+      document.getElementById('timerPill').textContent = `${state.timeLeft}s`;
+    }
+
+    function startTurn() {
+      clearInterval(state.timerId);
+      clearInterval(state.botInterval);
+      clearBoard();
+      state.players.forEach(p => { p.guessed = false; });
+      state.phase = 'PICKING';
+      state.timeLeft = 60;
+      renderStrip();
+      updateWordBar();
+
+      const d = state.players[state.drawerIdx];
+      const amDrawer = !d.isBot && d.seat === state.mySeat;
+      document.getElementById('drawTools').style.display = amDrawer ? 'flex' : 'none';
+      document.getElementById('guessRow').style.display = amDrawer ? 'none' : 'flex';
+
+      if (amDrawer) {
+        // Offer 3 random Tanglish words
+        let avail = TANGLISH_WORDS.filter(w => !state.usedWords.has(w));
+        if (avail.length < 3) { state.usedWords.clear(); avail = TANGLISH_WORDS.slice(); }
+        const pool = avail.slice().sort(() => Math.random() - 0.5);
+        const picks = [pool[0], pool[1], pool[2]];
+        const box = document.getElementById('wordPickBox');
+        document.getElementById('wordChoices').innerHTML = picks.map(w =>
+          `<button class="px-btn gold" data-w="${w}" style="padding:11px;">${w.toUpperCase()}</button>`
+        ).join('');
+        box.classList.add('open');
+        box.querySelectorAll('button').forEach(b => b.addEventListener('click', () => {
+          box.classList.remove('open');
+          if (state.onlineMode) sendWS({ type: 'DRAW_WORD', word: b.dataset.w });
+          else beginDrawing(b.dataset.w);
+        }));
+      } else if (d.isBot && (!state.onlineMode || net.isHost)) {
+        let sketchKeys = Object.keys(BOT_SKETCHES).filter(w => !state.usedWords.has(w));
+        if (sketchKeys.length === 0) sketchKeys = Object.keys(BOT_SKETCHES);
+        const w = sketchKeys[Math.floor(Math.random() * sketchKeys.length)];
+        setTimeout(() => {
+          if (state.onlineMode) sendWS({ type: 'DRAW_WORD', word: w });
+          else beginDrawing(w);
+        }, 900);
+      }
+    }
+
+    function beginDrawing(word) {
+      state.word = word.toLowerCase();
+      state.usedWords.add(state.word);
+      const letterPositions = [];
+      for (let i = 0; i < state.word.length; i++) {
+        if (state.word[i] !== ' ') letterPositions.push(i);
+      }
+      // Shuffle positions so hint letters are picked randomly
+      for (let i = letterPositions.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [letterPositions[i], letterPositions[j]] = [letterPositions[j], letterPositions[i]];
+      }
+      state.hintIndices = letterPositions.slice(0, 2);
+      state.phase = 'DRAWING';
+      state.timeLeft = 60;
+      document.getElementById('wordPickBox').classList.remove('open');
+      updateWordBar();
+
+      const d = state.players[state.drawerIdx];
+      addChat(`✏️ ${d.name} is drawing!`);
+
+      // If Bot is drawing in Solo/Host, draw the recognizable sketch
+      if (d.isBot && BOT_SKETCHES[state.word]) {
+        setTimeout(() => BOT_SKETCHES[state.word](ctx, canvas.width, canvas.height), 450);
+      }
+
+      // Bot Guessers in Solo/Bot mode
+      if (!state.onlineMode || net.isHost) {
+        state.botInterval = setInterval(() => {
+          if (state.phase !== 'DRAWING' || window.__GAME_PAUSED) return;
+          const bots = state.players.filter((p, i) => i !== state.drawerIdx && p.isBot && !p.guessed);
+          if (bots.length === 0) return;
+          const b = bots[Math.floor(Math.random() * bots.length)];
+          const isCorrect = state.timeLeft < 42 && Math.random() < 0.25;
+          const guess = isCorrect ? state.word : TANGLISH_WORDS[Math.floor(Math.random() * TANGLISH_WORDS.length)];
+          if (state.onlineMode) sendWS({ type: 'DRAW_GUESS', seat: b.seat, guess });
+          else handleGuess(b.seat, guess);
+        }, 2800);
+      }
+
+      state.timerId = setInterval(() => {
+        if (window.__GAME_PAUSED || state.phase !== 'DRAWING') return;
+        state.timeLeft--;
+        updateWordBar();
+        if (state.timeLeft <= 0) endTurn();
+      }, 1000);
+    }
+
+    function handleGuess(seat, rawGuess) {
+      if (state.phase !== 'DRAWING') return;
+      const p = state.players.find(x => x.seat === seat);
+      const d = state.players[state.drawerIdx];
+      if (!p || p.seat === d.seat || p.guessed) return;
+
+      const g = rawGuess.trim().toLowerCase();
+      if (!g) return;
+      if (g === state.word) {
+        p.guessed = true;
+        const pts = 80 + Math.floor(state.timeLeft * 1.2);
+        p.score += pts;
+        d.score += 40;
+        sfx.correct();
+        addChat(`🎉 ${p.name}: Paiyan Pudichitaan! Ellam Technology! (+${pts} pts)`, true);
+        renderStrip();
+
+        const remaining = state.players.filter((x, i) => i !== state.drawerIdx && !x.guessed);
+        if (remaining.length === 0) endTurn();
+      } else {
+        addChat(`${p.name}: ${rawGuess}`);
+      }
+    }
+
+    function endTurn() {
+      if (state.phase !== 'DRAWING') return;
+      state.phase = 'ROUND_END';
+      clearInterval(state.timerId);
+      clearInterval(state.botInterval);
+      updateWordBar();
+      addChat(`📢 Word was: ${state.word.toUpperCase()}`, true);
+
+      setTimeout(() => {
+        state.drawerIdx++;
+        if (state.drawerIdx >= state.players.length) {
+          state.drawerIdx = 0;
+          state.round++;
+        }
+        if (state.round > state.maxRounds) {
+          state.phase = 'GAME_OVER';
+          const sorted = state.players.slice().sort((a, b) => b.score - a.score);
+          sfx.win();
+          document.getElementById('winnerTitle').textContent = `${sorted[0].name} WINS!`;
+          document.getElementById('winnerSub').innerHTML = sorted.map((p, i) => `${i + 1}. ${p.name}: <b>${p.score} pts</b>`).join('<br/>');
+          document.getElementById('winnerModal').classList.add('open');
+        } else {
+          startTurn();
+        }
+      }, 2200);
+    }
+
+    // Canvas Drawing Input
+    let pen = { down: false, lx: 0, ly: 0 };
+    function getNormPos(e) {
+      const r = canvas.getBoundingClientRect();
+      return { x: (e.clientX - r.left) / r.width, y: (e.clientY - r.top) / r.height };
+    }
+    canvas.addEventListener('pointerdown', (e) => {
+      if (!isMyDrawTurn()) return;
+      const pt = getNormPos(e);
+      if (brush.fill) {
+        floodFill(pt.x, pt.y, brush.color);
+        if (state.onlineMode) sendWS({ type: 'DRAW_FILL', x: pt.x, y: pt.y, color: brush.color });
+        return;
+      }
+      pen.down = true;
+      pen.lx = pt.x; pen.ly = pt.y;
+    });
+    window.addEventListener('pointermove', (e) => {
+      if (!pen.down || !isMyDrawTurn()) return;
+      const pt = getNormPos(e);
+      const col = brush.eraser ? '#ffffff' : brush.color;
+      const sz = brush.eraser ? 18 : brush.size;
+      drawSegment(pen.lx, pen.ly, pt.x, pt.y, col, sz);
+      if (state.onlineMode) sendWS({ type: 'DRAW_STROKE', x0: pen.lx, y0: pen.ly, x1: pt.x, y1: pt.y, color: col, size: sz });
+      pen.lx = pt.x; pen.ly = pt.y;
+    });
+    window.addEventListener('pointerup', () => { pen.down = false; });
+
+    function submitGuess() {
+      const inp = document.getElementById('inpGuess');
+      const val = inp.value.trim();
+      if (!val || state.phase !== 'DRAWING') return;
+      inp.value = '';
+      if (state.onlineMode) sendWS({ type: 'DRAW_GUESS', guess: val });
+      else handleGuess(state.mySeat, val);
+    }
+    document.getElementById('btnToggleScore').addEventListener('click', () => {
+      const strip = document.getElementById('playersStrip');
+      const open = strip.classList.toggle('open');
+      document.getElementById('scoreArrow').textContent = open ? '▲' : '▼';
+    });
+    document.getElementById('btnSendGuess').addEventListener('click', submitGuess);
+    document.getElementById('inpGuess').addEventListener('keydown', (e) => { if (e.key === 'Enter') submitGuess(); });
+
+    // Gate, Countdown & Pause
+    const gateOverlay = document.getElementById('gateOverlay'), gateStartBox = document.getElementById('gateStartBox'), gateCountdownBox = document.getElementById('gateCountdownBox'), countdownNum = document.getElementById('countdownNum');
+    function runCountdown(cb) {
+      gateOverlay.classList.add('open'); gateStartBox.style.display = 'none'; gateCountdownBox.style.display = 'block';
+      const steps = ['3', '2', '1', 'GO!']; let i = 0;
+      const nextStep = () => {
+        countdownNum.textContent = steps[i]; countdownNum.style.animation = 'none'; void countdownNum.offsetWidth; countdownNum.style.animation = 'cdPop 0.45s steps(4)';
+        sfx.countdown(steps[i] === 'GO!');
+        i++;
+        if (i < steps.length) setTimeout(nextStep, 600);
+        else setTimeout(() => { gateOverlay.classList.remove('open'); cb(); }, 400);
+      };
+      nextStep();
+    }
+
+    document.getElementById('btnGateOnline').addEventListener('click', () => { gateOverlay.classList.remove('open'); document.getElementById('btnOnline').click(); });
+    document.getElementById('btnGatePlay').addEventListener('click', () => {
+      sfx.init(); runCountdown(() => startMatch(null));
+    });
+
+    // Online WS Client (Up to 8 Players!)
+    function getDefaultServerURL() {
+      if (window.location.protocol === 'http:' || window.location.protocol === 'https:') {
+        const h = window.location.host;
+        if (h && !h.includes('googleusercontent') && !h.includes('about:')) return (window.location.protocol === 'https:' ? 'wss://' : 'ws://') + h;
+      }
+      return '';
+    }
+    function sendWS(obj) { if (net.ws && net.ws.readyState === WebSocket.OPEN) net.ws.send(JSON.stringify(obj)); }
+
+    function connectAndSend(payload) {
+      const url = document.getElementById('inpServer').value.trim(), st = document.getElementById('onlineStatus');
+      if (!url) { st.textContent = 'Paste your Server wss:// URL!'; return; }
+      if (net.ws) try { net.ws.close(); } catch (_) {}
+      st.textContent = 'Connecting...';
+      try {
+        const ws = new WebSocket(url); net.ws = ws;
+        ws.onopen = () => { st.textContent = 'Connected! Joining room...'; sendWS(payload); };
+        ws.onerror = () => { st.textContent = 'Connection failed. Check URL!'; };
+        ws.onmessage = (ev) => {
+          let msg; try { msg = JSON.parse(ev.data); } catch (_) { return; }
+          if (msg.type === 'PAUSE') { setPausedState(true, msg.nick || 'PLAYER', true); return; }
+          if (msg.type === 'RESUME') { setPausedState(false, null, true); return; }
+          if (msg.type === 'ERROR') { st.textContent = 'Error: ' + msg.message; return; }
+          if (msg.type === 'ROOM_UPDATE') {
+            net.roomCode = msg.code;
+            if (typeof msg.yourSeat === 'number') net.mySeat = msg.yourSeat;
+            net.isHost = (net.mySeat === msg.hostSeat);
+            st.textContent = `Room ${msg.code} (${msg.seats.length}/10 players)`;
+            document.getElementById('onlineLobbyList').innerHTML = msg.seats.map(s => `
+              <div class="setup-row"><span>🎨 ${s.nick}</span><span>${s.isBot ? 'BOT' : (s.seat === msg.hostSeat ? 'HOST' : 'READY')}</span></div>
+            `).join('');
+            document.getElementById('btnAddBot').style.display = (net.isHost && msg.seats.length < 10) ? 'inline-flex' : 'none';
+            document.getElementById('btnStartOnline').style.display = (net.isHost && msg.seats.length >= 2) ? 'inline-flex' : 'none';
+          }
+          if (msg.type === 'START_GAME') {
+            document.getElementById('onlineModal').classList.remove('open');
+            runCountdown(() => startMatch(msg.seats, msg.rounds || 3));
+          }
+          if (msg.type === 'DRAW_WORD') beginDrawing(msg.word);
+          if (msg.type === 'DRAW_STROKE') drawSegment(msg.x0, msg.y0, msg.x1, msg.y1, msg.color, msg.size);
+          if (msg.type === 'DRAW_CLEAR') clearBoard();
+          if (msg.type === 'DRAW_FILL') floodFill(msg.x, msg.y, msg.color);
+          if (msg.type === 'DRAW_GUESS') handleGuess(msg.seat, msg.guess);
+        };
+      } catch (_) { st.textContent = 'Invalid WebSocket URL.'; }
+    }
+
+    const onlineModal = document.getElementById('onlineModal');
+    document.getElementById('btnOnline').addEventListener('click', () => {
+      gateOverlay.classList.remove('open');
+      const def = getDefaultServerURL(), inp = document.getElementById('inpServer');
+      if (def && !inp.value) inp.value = def;
+      onlineModal.classList.add('open');
+    });
+    document.getElementById('btnCloseOnline').addEventListener('click', () => onlineModal.classList.remove('open'));
+    document.getElementById('btnCreateRoom').addEventListener('click', () => connectAndSend({ type: 'CREATE', game: 'draw', nick: document.getElementById('inpNick').value.trim() || 'ARTIST' }));
+    document.getElementById('btnJoinRoom').addEventListener('click', () => {
+      const code = document.getElementById('inpRoom').value.trim().toUpperCase();
+      if (code.length < 4) { document.getElementById('onlineStatus').textContent = 'Enter 4-letter Room Code!'; return; }
+      connectAndSend({ type: 'JOIN', game: 'draw', nick: document.getElementById('inpNick').value.trim() || 'ARTIST', code });
+    });
+    document.getElementById('btnAddBot').addEventListener('click', () => sendWS({ type: 'ADD_BOT' }));
+    document.getElementById('btnStartOnline').addEventListener('click', () => sendWS({ type: 'START_GAME', rounds: parseInt(document.getElementById('selRounds').value, 10) || 3 }));
+    document.getElementById('btnNewGame').addEventListener('click', () => {
+      gateStartBox.style.display = 'block'; gateCountdownBox.style.display = 'none'; gateOverlay.classList.add('open');
+    });
+    document.getElementById('btnPlayAgain').addEventListener('click', () => {
+      if (state.onlineMode && net.isHost) sendWS({ type: 'START_GAME', rounds: state.maxRounds });
+      else runCountdown(() => startMatch(null));
+    });
+    document.getElementById('btnSound').addEventListener('click', (e) => { sfx.enabled = !sfx.enabled; e.currentTarget.textContent = sfx.enabled ? '🔊 SFX' : '🔇 MUTE'; });
+
+    window.__GAME_PAUSED = false;
+    const pauseFab = document.getElementById('pauseFab'), topMenu = document.querySelector('.hud-top');
+    const btnResumeMenu = document.getElementById('btnResumeMenu'), btnMainMenu = document.getElementById('btnMainMenu');
+    const remotePauseBanner = document.getElementById('remotePauseBanner'), remotePauseText = document.getElementById('remotePauseText'), btnRemoteResume = document.getElementById('btnRemoteResume');
+
+    function setPausedState(paused, byName = null, fromNet = false) {
+      window.__GAME_PAUSED = paused;
+      if (paused) {
+        if (fromNet && byName) { remotePauseText.textContent = `PAUSED BY ${byName}`; remotePauseBanner.classList.add('open'); topMenu.classList.remove('menu-open'); }
+        else topMenu.classList.add('menu-open');
+      } else { topMenu.classList.remove('menu-open'); remotePauseBanner.classList.remove('open'); }
+    }
+
+    pauseFab.addEventListener('click', () => {
+      const next = !window.__GAME_PAUSED; setPausedState(next, null, false);
+      if (state.onlineMode) sendWS({ type: next ? 'PAUSE' : 'RESUME' });
+    });
+    btnResumeMenu.addEventListener('click', () => { setPausedState(false, null, false); if (state.onlineMode) sendWS({ type: 'RESUME' }); });
+    btnRemoteResume.addEventListener('click', () => { setPausedState(false, null, false); if (state.onlineMode) sendWS({ type: 'RESUME' }); });
+    btnMainMenu.addEventListener('click', () => { window.location.href = '/'; });
+    topMenu.querySelectorAll('.px-btn').forEach(b => {
+      if (b.id !== 'btnResumeMenu' && b.id !== 'btnSound' && b.id !== 'btnMainMenu') b.addEventListener('click', () => setPausedState(false, null, false));
+    });
+  })();
+  </script>
+</body>
+</html>
