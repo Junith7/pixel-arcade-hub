@@ -47,6 +47,16 @@ function broadcastRoom(room, obj) {
   }
 }
 
+function getSpectators(room) {
+  return Array.from(room.spectators || [])
+    .filter(s => s.socket && !s.socket.destroyed)
+    .map(s => ({ nick: s.nick }));
+}
+
+function broadcastSpectators(room) {
+  broadcastRoom(room, { type: 'SPECTATOR_LIST', spectators: getSpectators(room) });
+}
+
 function getRoomSeats(room) {
   return Array.from(room.clients.values())
     .sort((a, b) => a.seat - b.seat)
@@ -77,6 +87,7 @@ function leaveCurrentRoom(client) {
     room.spectators.delete(client);
     client.room = null;
     client.isSpectator = false;
+    broadcastSpectators(room);
     return;
   }
   room.clients.delete(client.seat);
@@ -132,6 +143,7 @@ function handleClientMessage(client, raw) {
       client.room = room;
       if (!room.spectators) room.spectators = new Set();
       room.spectators.add(client);
+      broadcastSpectators(room);
       if (room.started) {
         sendJSON(client, {
           type: 'SPECTATE_START',
@@ -197,6 +209,7 @@ function handleClientMessage(client, raw) {
     room.rounds = parseInt(msg.rounds, 10) || 3;
     room.boardData = msg.boardData || null;
     broadcastRoom(room, { type: 'START_GAME', seats: getRoomSeats(room), teamMode: room.teamMode, rounds: parseInt(msg.rounds, 10) || 3, boardData: msg.boardData || null });
+    broadcastSpectators(room);
     return;
   }
 

@@ -131,6 +131,37 @@
     .online-status { padding: 8px; background: rgba(8,6,18,0.8); border: 2px solid rgba(255,255,255,0.15); font-size: 11px; color: #a5f3fc; margin-top: 8px; min-height: 32px; }
     .setup-row { display: flex; align-items: center; justify-content: space-between; padding: 7px 9px; background: rgba(38,29,64,0.7); border: 2px solid rgba(255,255,255,0.14); font-size: 12px; margin-top: 6px; }
     .modal-actions { display: flex; justify-content: flex-end; gap: 8px; margin-top: 12px; flex-wrap: wrap; }
+
+    /* Spectator Badge, Eye Button & Neon Click Sparks */
+    .spec-pill-top {
+      position: fixed; top: 10px; right: 54px; z-index: 46;
+      padding: 7px 10px; font-family: 'Press Start 2P', monospace; font-size: 9px;
+      background: rgba(12, 22, 46, 0.92); color: #7dd3fc;
+      border: 2px solid #38bdf8; box-shadow: 0 0 14px rgba(56, 189, 248, 0.55);
+      display: none; align-items: center; gap: 5px; cursor: pointer;
+    }
+    .spec-pill-top.show { display: inline-flex; }
+    .spec-pop {
+      position: fixed; top: 52px; right: 12px; z-index: 47;
+      min-width: 170px; max-width: 240px; padding: 10px 12px;
+      background: rgba(14, 10, 32, 0.96); border: 2px solid #38bdf8;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.85), 0 0 16px rgba(56,189,248,0.35);
+      font-size: 11px; color: #e0f2fe; display: none;
+    }
+    .spec-pop.open { display: block; }
+    .click-spark {
+      position: fixed; width: 6px; height: 6px; border-radius: 50%;
+      pointer-events: none; z-index: 9999; box-shadow: 0 0 8px currentColor;
+      animation: sparkFly 0.45s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+    @keyframes sparkFly {
+      0% { transform: translate(0, 0) scale(1.2); opacity: 1; }
+      100% { transform: translate(var(--tx), var(--ty)) scale(0.1); opacity: 0; }
+    }
+    .glass-panel, .glass-box {
+      border-color: rgba(125, 211, 252, 0.38) !important;
+      box-shadow: 0 0 18px rgba(56, 189, 248, 0.14), 0 8px 24px rgba(0,0,0,0.72), inset 0 1px 1px rgba(255,255,255,0.2) !important;
+    }
   </style>
 </head>
 <body>
@@ -240,6 +271,8 @@
 
   <button class="pause-fab" id="pauseFab" title="Menu / Pause">⏸</button>
 
+  <button class="spec-pill-top" id="specEyeBtn" title="Spectators">👁 SPECTATING</button>
+  <div class="spec-pop" id="specPopover"></div>
   <script>
   (() => {
     'use strict';
@@ -672,6 +705,7 @@
             `).join('');
             document.getElementById('btnStartOnline').style.display = (net.isHost && msg.seats.length === 2) ? 'inline-flex' : 'none';
           }
+          if (msg.type === 'SPECTATOR_LIST') { if (window.__updateSpectatorUI) window.__updateSpectatorUI(msg.spectators); return; }
           if (msg.type === 'SPECTATE_START') { net.mySeat = -1; msg.type = 'START_GAME'; }
           if (msg.type === 'START_GAME') {
             document.getElementById('onlineModal').classList.remove('open');
