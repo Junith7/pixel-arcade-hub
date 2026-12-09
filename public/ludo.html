@@ -672,24 +672,26 @@
           scene3D.add(boardRoot);
           boardRoot.updateMatrixWorld(true);
 
-          // Find board body bounds, hide Dice 2, grab Dice 1 and 16 Pawns
+          // Find board body bounds, hide ALL original Pawns & Dice in GLB, grab Dice 1 and 16 Pawns by normalized name
+          const normName = (s) => (s || '').replace(/[^a-zA-Z0-9]/g, '').toLowerCase();
           let boardBodyObj = null;
-          const foundByName = new Map();
+          const foundByNorm = new Map();
           root.traverse((obj) => {
             if (obj.isMesh) {
               obj.castShadow = true;
               obj.receiveShadow = true;
             }
-            if (obj.name === 'Board Baked_Board  Body_0' || obj.name === 'Board Baked_Board Body_0') {
+            const nn = normName(obj.name);
+            if (nn.includes('boardbody')) {
               boardBodyObj = obj;
             }
-            if (obj.name === 'Dice 2' || obj.name.startsWith('Dice 2_')) {
+            if (nn.startsWith('dice2') || nn.startsWith('dice1') || nn.startsWith('pawn')) {
+              // Store top-level PawnXXX / Dice1 group before hiding
+              if (nn === 'dice1' || /^pawn\d{3}$/.test(nn)) {
+                foundByNorm.set(nn, obj);
+              }
               obj.visible = false;
             }
-            if (obj.name === 'Dice 1') foundByName.set('Dice 1', obj);
-            PAWN_NAME_MAP.flat().forEach((pn) => {
-              if (obj.name === pn) foundByName.set(pn, obj);
-            });
           });
 
           if (boardBodyObj) {
@@ -706,7 +708,7 @@
           PAWN_NAME_MAP.forEach((names, seatIdx) => {
             const meta = PLAYERS_META[seatIdx];
             names.forEach((pn, ti) => {
-              const pNode = foundByName.get(pn);
+              const pNode = foundByNorm.get(normName(pn));
               const pivot = new THREE.Group();
               pivot.userData = { seatIdx, tokenIdx: ti };
               if (pNode) {
@@ -720,6 +722,7 @@
                 pNode.traverse((child) => {
                   if (child.isMesh) {
                     const cloned = child.clone();
+                    cloned.visible = true;
                     cloned.castShadow = true;
                     cloned.receiveShadow = true;
                     // Apply world transform of child relative to (pCenter.x, bottomY, pCenter.z)
@@ -757,7 +760,7 @@
           });
 
           // Setup single 3D Dice (Dice 1)
-          const dNode = foundByName.get('Dice 1');
+          const dNode = foundByNorm.get('dice1');
           if (dNode) {
             dNode.updateMatrixWorld(true);
             const dBox = new THREE.Box3().setFromObject(dNode);
@@ -767,6 +770,7 @@
             dNode.traverse((child) => {
               if (child.isMesh) {
                 const cloned = child.clone();
+                cloned.visible = true;
                 cloned.castShadow = true;
                 const m = child.matrixWorld.clone();
                 m.premultiply(new THREE.Matrix4().makeTranslation(-dCenter.x, -dCenter.y, -dCenter.z));
