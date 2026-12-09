@@ -3,7 +3,9 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>PIXEL LUDO — 16-Bit Glassy Royal Edition</title>
+  <title>3D LUDO — Royal Classic Edition</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
@@ -92,10 +94,10 @@
     }
     canvas#ludoCanvas {
       width: 100%; height: 100%; display: block;
-      image-rendering: pixelated; image-rendering: crisp-edges; cursor: pointer;
-      border: 4px solid rgba(255, 240, 184, 0.55);
-      box-shadow: 0 0 0 3px rgba(240,196,86,0.85), 0 14px 36px rgba(0,0,0,0.82);
-      background: #140f22;
+      cursor: pointer; border-radius: 10px;
+      border: 3px solid rgba(218, 178, 86, 0.78);
+      box-shadow: 0 0 0 2px rgba(28, 24, 38, 0.9), 0 18px 44px rgba(0,0,0,0.88);
+      background: #0d1424;
     }
 
     .hud-panel { display: flex; flex-direction: column; gap: 12px; }
@@ -313,7 +315,11 @@
     <main class="main-grid">
       <section class="board-stage glass-box">
         <div class="canvas-wrap">
-          <canvas id="ludoCanvas" width="360" height="360"></canvas>
+          <canvas id="ludoCanvas" width="1080" height="1080"></canvas>
+          <div id="glbLoaderBadge" style="position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;background:rgba(13,10,24,0.86);border-radius:10px;z-index:5;font-family:'Press Start 2P',monospace;font-size:11px;color:#ffd036;gap:10px;pointer-events:none;">
+            <div>LOADING 3D BOARD...</div>
+            <div id="glbLoaderPct" style="font-size:10px;color:#b5aad1;">0%</div>
+          </div>
         </div>
       </section>
 
@@ -490,14 +496,14 @@
   (() => {
     'use strict';
 
-    const PIXEL_RES = 360;
-    const CELL = 24;
+    const PIXEL_RES = 1080;
+    const CELL = 72;
 
     const PLAYERS_META = [
-      { id: 0, name: 'RED',    color: '#ff3b56', dark: '#961226', light: '#ffa6b3', startIdx: 0,  yardOrigin: [0, 0], team: 0 },
-      { id: 1, name: 'GREEN',  color: '#20e386', dark: '#0a7a44', light: '#a3ffd3', startIdx: 13, yardOrigin: [0, 9], team: 1 },
-      { id: 2, name: 'YELLOW', color: '#ffd036', dark: '#9c6800', light: '#fff2a6', startIdx: 26, yardOrigin: [9, 9], team: 0 },
-      { id: 3, name: 'BLUE',   color: '#3ea6ff', dark: '#104da3', light: '#b3dcff', startIdx: 39, yardOrigin: [9, 0], team: 1 }
+      { id: 0, name: 'RED',    color: '#9c2828', dark: '#4d0e10', light: '#d6655c', startIdx: 0,  yardOrigin: [0, 0], team: 0 },
+      { id: 1, name: 'GREEN',  color: '#21613c', dark: '#0d301c', light: '#57a876', startIdx: 13, yardOrigin: [0, 9], team: 1 },
+      { id: 2, name: 'YELLOW', color: '#c48f1e', dark: '#6b4908', light: '#f0c965', startIdx: 26, yardOrigin: [9, 9], team: 0 },
+      { id: 3, name: 'BLUE',   color: '#1e4a8f', dark: '#0c234a', light: '#5a8fd9', startIdx: 39, yardOrigin: [9, 0], team: 1 }
     ];
 
     const OUTER_TRACK = [
@@ -574,8 +580,226 @@
     let diceAnim = { phase: 'IDLE', scaleX: 1, scaleY: 1, offsetY: 0, angle: 0, displayVal: 6 };
 
     const ludoCanvas = document.getElementById('ludoCanvas');
-    const ctx = ludoCanvas.getContext('2d');
-    ctx.imageSmoothingEnabled = false;
+    const glbLoaderBadge = document.getElementById('glbLoaderBadge');
+    const glbLoaderPct = document.getElementById('glbLoaderPct');
+
+    // === 3D LUDO ENGINE (Three.js + ludo_world.glb) ===
+    const renderer3D = new THREE.WebGLRenderer({ canvas: ludoCanvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
+    renderer3D.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer3D.outputEncoding = THREE.sRGBEncoding;
+    renderer3D.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer3D.toneMappingExposure = 1.12;
+    renderer3D.shadowMap.enabled = true;
+    renderer3D.shadowMap.type = THREE.PCFSoftShadowMap;
+
+    const scene3D = new THREE.Scene();
+    scene3D.background = new THREE.Color('#0c0918');
+
+    const camera3D = new THREE.PerspectiveCamera(42, 1, 0.1, 60);
+    const CLASSIC_CAM_POS = new THREE.Vector3(0, 8.9, 1.15);
+    const CLASSIC_CAM_LOOK = new THREE.Vector3(0, 0, 0.05);
+    const camPosCur = CLASSIC_CAM_POS.clone();
+    const camLookCur = CLASSIC_CAM_LOOK.clone();
+    camera3D.position.copy(camPosCur);
+    camera3D.lookAt(camLookCur);
+
+    function resize3D() {
+      const wrap = ludoCanvas.parentElement;
+      if (!wrap) return;
+      const w = Math.max(300, Math.floor(wrap.clientWidth));
+      const h = Math.max(300, Math.floor(wrap.clientHeight));
+      renderer3D.setSize(w, h, false);
+      camera3D.aspect = w / h;
+      camera3D.updateProjectionMatrix();
+    }
+    window.addEventListener('resize', resize3D);
+    setTimeout(resize3D, 50);
+
+    // Studio Lighting
+    const hemiLight = new THREE.HemisphereLight('#fff7e8', '#261e42', 1.18);
+    scene3D.add(hemiLight);
+    const keyLight = new THREE.DirectionalLight('#fff2db', 1.35);
+    keyLight.position.set(4.5, 11, 5.5);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(1024, 1024);
+    keyLight.shadow.camera.near = 2;
+    keyLight.shadow.camera.far = 26;
+    keyLight.shadow.camera.left = -4.5;
+    keyLight.shadow.camera.right = 4.5;
+    keyLight.shadow.camera.top = 4.5;
+    keyLight.shadow.camera.bottom = -4.5;
+    keyLight.shadow.bias = -0.0008;
+    scene3D.add(keyLight);
+    const fillLight = new THREE.DirectionalLight('#8ab4ff', 0.45);
+    fillLight.position.set(-5.5, 7, -4.5);
+    scene3D.add(fillLight);
+
+    // Board calibration & 3D entity maps
+    let boardReady = false;
+    let boardMinX = -3.034, boardMaxX = 3.034, boardMinZ = -3.034, boardMaxZ = 3.034, boardTopY = 0.066;
+    let cellSize3D = (boardMaxX - boardMinX) / 15;
+    const pawnGroups = [[], [], [], []]; // [seat][0..3]
+    const pawnRings = [[], [], [], []];  // Legal/shield glow rings under pawns
+    let dice1Group = null;
+    let dice1RestPos = new THREE.Vector3(0, 0.22, 0);
+    const particles3D = [];
+    const particleGeo = new THREE.SphereGeometry(0.045, 8, 8);
+
+    const PAWN_NAME_MAP = [
+      ['Pawn.008', 'Pawn.004', 'Pawn.007', 'Pawn.009'], // 0: RED
+      ['Pawn.005', 'Pawn.010', 'Pawn.011', 'Pawn.012'], // 1: GREEN
+      ['Pawn.006', 'Pawn.013', 'Pawn.014', 'Pawn.016'], // 2: YELLOW
+      ['Pawn.015', 'Pawn.001', 'Pawn.002', 'Pawn.003']  // 3: BLUE
+    ];
+
+    function gridToWorld(row, col) {
+      return {
+        x: boardMinX + (col + 0.5) * cellSize3D,
+        z: boardMinZ + (row + 0.5) * cellSize3D
+      };
+    }
+
+    function loadLudoGLB() {
+      const loader = new THREE.GLTFLoader();
+      loader.load(
+        '/models/ludo_world.glb',
+        (gltf) => {
+          const root = gltf.scene;
+          const boardRoot = new THREE.Group();
+          boardRoot.scale.setScalar(10);
+          boardRoot.rotation.y = -Math.PI / 2;
+          boardRoot.add(root);
+          scene3D.add(boardRoot);
+          boardRoot.updateMatrixWorld(true);
+
+          // Find board body bounds, hide Dice 2, grab Dice 1 and 16 Pawns
+          let boardBodyObj = null;
+          const foundByName = new Map();
+          root.traverse((obj) => {
+            if (obj.isMesh) {
+              obj.castShadow = true;
+              obj.receiveShadow = true;
+            }
+            if (obj.name === 'Board Baked_Board  Body_0' || obj.name === 'Board Baked_Board Body_0') {
+              boardBodyObj = obj;
+            }
+            if (obj.name === 'Dice 2' || obj.name.startsWith('Dice 2_')) {
+              obj.visible = false;
+            }
+            if (obj.name === 'Dice 1') foundByName.set('Dice 1', obj);
+            PAWN_NAME_MAP.flat().forEach((pn) => {
+              if (obj.name === pn) foundByName.set(pn, obj);
+            });
+          });
+
+          if (boardBodyObj) {
+            const box = new THREE.Box3().setFromObject(boardBodyObj);
+            boardMinX = box.min.x;
+            boardMaxX = box.max.x;
+            boardMinZ = box.min.z;
+            boardMaxZ = box.max.z;
+            boardTopY = box.max.y;
+            cellSize3D = (boardMaxX - boardMinX) / 15;
+          }
+
+          // Reparent each pawn into a clean world-space pivot with bottom-center at local (0,0,0)
+          PAWN_NAME_MAP.forEach((names, seatIdx) => {
+            const meta = PLAYERS_META[seatIdx];
+            names.forEach((pn, ti) => {
+              const pNode = foundByName.get(pn);
+              const pivot = new THREE.Group();
+              pivot.userData = { seatIdx, tokenIdx: ti };
+              if (pNode) {
+                pNode.updateMatrixWorld(true);
+                const pBox = new THREE.Box3().setFromObject(pNode);
+                const pCenter = new THREE.Vector3();
+                pBox.getCenter(pCenter);
+                const bottomY = pBox.min.y;
+
+                // Attach mesh directly into pivot centered at bottom
+                pNode.traverse((child) => {
+                  if (child.isMesh) {
+                    const cloned = child.clone();
+                    cloned.castShadow = true;
+                    cloned.receiveShadow = true;
+                    // Apply world transform of child relative to (pCenter.x, bottomY, pCenter.z)
+                    const m = child.matrixWorld.clone();
+                    const invShift = new THREE.Matrix4().makeTranslation(-pCenter.x, -bottomY, -pCenter.z);
+                    m.premultiply(invShift);
+                    cloned.matrixAutoUpdate = false;
+                    cloned.matrix.copy(m);
+                    pivot.add(cloned);
+                  }
+                });
+                pNode.visible = false;
+              } else {
+                // Fallback 3D pawn if node missing
+                const mat = new THREE.MeshStandardMaterial({ color: meta.color, roughness: 0.4, metalness: 0.1 });
+                const base = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.14, 0.12, 16), mat);
+                base.position.y = 0.06;
+                const head = new THREE.Mesh(new THREE.SphereGeometry(0.09, 16, 16), mat);
+                head.position.y = 0.22;
+                pivot.add(base, head);
+              }
+
+              // Ring indicator under pawn
+              const ringGeo = new THREE.RingGeometry(0.14, 0.20, 28);
+              const ringMat = new THREE.MeshBasicMaterial({ color: '#ffe88a', side: THREE.DoubleSide, transparent: true, opacity: 0.0 });
+              const ring = new THREE.Mesh(ringGeo, ringMat);
+              ring.rotation.x = -Math.PI / 2;
+              ring.position.y = 0.008;
+              pivot.add(ring);
+
+              scene3D.add(pivot);
+              pawnGroups[seatIdx][ti] = pivot;
+              pawnRings[seatIdx][ti] = ring;
+            });
+          });
+
+          // Setup single 3D Dice (Dice 1)
+          const dNode = foundByName.get('Dice 1');
+          if (dNode) {
+            dNode.updateMatrixWorld(true);
+            const dBox = new THREE.Box3().setFromObject(dNode);
+            const dCenter = new THREE.Vector3();
+            dBox.getCenter(dCenter);
+            const dPivot = new THREE.Group();
+            dNode.traverse((child) => {
+              if (child.isMesh) {
+                const cloned = child.clone();
+                cloned.castShadow = true;
+                const m = child.matrixWorld.clone();
+                m.premultiply(new THREE.Matrix4().makeTranslation(-dCenter.x, -dCenter.y, -dCenter.z));
+                cloned.matrixAutoUpdate = false;
+                cloned.matrix.copy(m);
+                dPivot.add(cloned);
+              }
+            });
+            dNode.visible = false;
+            const halfH = (dBox.max.y - dBox.min.y) * 0.5;
+            dice1RestPos.set(0, boardTopY + halfH + 0.005, 0);
+            dPivot.position.copy(dice1RestPos);
+            dPivot.scale.setScalar(1.35);
+            scene3D.add(dPivot);
+            dice1Group = dPivot;
+          }
+
+          boardReady = true;
+          if (glbLoaderBadge) glbLoaderBadge.style.display = 'none';
+          resize3D();
+        },
+        (xhr) => {
+          if (glbLoaderPct && xhr.total) {
+            glbLoaderPct.textContent = Math.min(99, Math.round((xhr.loaded / xhr.total) * 100)) + '%';
+          }
+        },
+        (err) => {
+          console.error('GLB load failed:', err);
+          if (glbLoaderPct) glbLoaderPct.textContent = 'FAILED TO LOAD 3D MODEL';
+        }
+      );
+    }
+    loadLudoGLB();
     const diceCanvas = document.getElementById('diceCanvas');
     const dCtx = diceCanvas.getContext('2d');
     dCtx.imageSmoothingEnabled = false;
@@ -968,176 +1192,178 @@
     }
 
     function spawnBurst(gx, gy, color, count = 10, big = false) {
-      const px = gx * CELL, py = gy * CELL;
+      if (!boardReady) return;
+      const wp = gridToWorld(gy - 0.5, gx - 0.5);
       for (let i = 0; i < count; i++) {
-        const ang = Math.random() * Math.PI * 2, spd = (big ? 1.4 : 0.7) + Math.random() * (big ? 2.4 : 1.2);
-        particles.push({ x: px, y: py, vx: Math.cos(ang)*spd, vy: Math.sin(ang)*spd - (big?1:0.4), size: big?(Math.random()>0.5?3:2):2, color: i%3===0?'#fff':color, life: 16 + Math.floor(Math.random()*14) });
+        const mat = new THREE.MeshBasicMaterial({ color: i % 3 === 0 ? '#ffeaa3' : color });
+        const mesh = new THREE.Mesh(particleGeo, mat);
+        mesh.position.set(wp.x, boardTopY + 0.12, wp.z);
+        const ang = Math.random() * Math.PI * 2;
+        const spd = (big ? 0.055 : 0.03) + Math.random() * (big ? 0.05 : 0.025);
+        scene3D.add(mesh);
+        particles3D.push({
+          mesh,
+          vx: Math.cos(ang) * spd,
+          vy: (big ? 0.08 : 0.045) + Math.random() * 0.03,
+          vz: Math.sin(ang) * spd,
+          life: 22 + Math.floor(Math.random() * 14)
+        });
       }
     }
-    function spawnFloatingText(gx, gy, text, color) { floatingTexts.push({ x: gx * CELL, y: gy * CELL, text, color, life: 44 }); }
+    function spawnFloatingText(gx, gy, text, color) {
+      const wrap = ludoCanvas.parentElement;
+      if (!wrap) return;
+      const el = document.createElement('div');
+      el.textContent = text;
+      el.style.cssText = `position:absolute;left:50%;top:42%;transform:translate(-50%,-50%);font-family:'Press Start 2P',monospace;font-size:13px;color:${color};text-shadow:0 2px 6px #000;pointer-events:none;z-index:8;transition:transform 0.8s ease-out,opacity 0.8s ease-out;`;
+      wrap.appendChild(el);
+      requestAnimationFrame(() => {
+        el.style.transform = 'translate(-50%, -120%)';
+        el.style.opacity = '0';
+      });
+      setTimeout(() => el.remove(), 820);
+    }
 
     function drawPixelRect(c, x, y, w, h, fill, border = null) {
       c.fillStyle = fill; c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
       if (border) { c.strokeStyle = border; c.lineWidth = 1; c.strokeRect(Math.round(x)+0.5, Math.round(y)+0.5, Math.round(w)-1, Math.round(h)-1); }
     }
-    function drawPixelStar(c, cx, cy, color) {
-      const pts = [[0,-4],[-1,-2],[0,-2],[1,-2],[-4,-1],[-3,-1],[-2,-1],[-1,-1],[0,-1],[1,-1],[2,-1],[3,-1],[4,-1],[-3,0],[-2,0],[-1,0],[0,0],[1,0],[2,0],[3,0],[-2,1],[-1,1],[0,1],[1,1],[2,1],[-2,2],[-1,2],[1,2],[2,2],[-3,3],[3,3]];
-      c.fillStyle = color;
-      for (const [dx, dy] of pts) c.fillRect(Math.round(cx + dx), Math.round(cy + dy), 1, 1);
-    }
-
-    // Premium Prettier Board + Luxury 4-Corner Yards
-    function drawBoard() {
-      ctx.fillStyle = '#120d22'; ctx.fillRect(0, 0, PIXEL_RES, PIXEL_RES);
-
-      OUTER_TRACK.forEach(([r, c], idx) => {
-        const x = c * CELL, y = r * CELL;
-        let fill = (r + c) % 2 === 0 ? '#f8f2e4' : '#e8dec6';
-        const starter = PLAYERS_META.find(p => p.startIdx === idx);
-        if (starter) fill = starter.color;
-        drawPixelRect(ctx, x, y, CELL, CELL, fill, 'rgba(65,48,92,0.48)');
-        ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.fillRect(x+1, y+1, CELL-2, 2);
-        ctx.fillStyle = 'rgba(0,0,0,0.08)'; ctx.fillRect(x+1, y+CELL-2, CELL-2, 1);
-        if (STAR_INDICES.has(idx)) drawPixelStar(ctx, x+CELL/2, y+CELL/2, '#b07b1c');
-        else if (starter) drawPixelStar(ctx, x+CELL/2, y+CELL/2, '#ffffff');
-      });
-
-      PLAYERS_META.forEach((p, pi) => {
-        for (let i = 0; i < 5; i++) {
-          const [r, c] = HOME_STRETCHES[pi][i], x = c * CELL, y = r * CELL;
-          drawPixelRect(ctx, x, y, CELL, CELL, p.color, p.dark);
-          ctx.fillStyle = 'rgba(255,255,255,0.45)'; ctx.fillRect(x+2, y+2, CELL-4, 3);
-          ctx.fillStyle = p.light; ctx.fillRect(x+9, y+9, 6, 6);
-        }
-      });
-
-      // Premium 4 Corner Yards with Gold Filigree, Diagonal Glass Sheen & Jewel Pedestals
-      PLAYERS_META.forEach((p, pi) => {
-        const [yr, yc] = p.yardOrigin, x = yc * CELL, y = yr * CELL, w = 6 * CELL;
-        drawPixelRect(ctx, x, y, w, w, p.color, p.dark);
-        // Glossy top-left bevel
-        ctx.fillStyle = 'rgba(255,255,255,0.42)'; ctx.fillRect(x+2, y+2, w-4, 3); ctx.fillRect(x+2, y+2, 3, w-4);
-        ctx.fillStyle = p.dark; ctx.fillRect(x+2, y+w-5, w-4, 3);
-
-        // Corner gold pixel ornaments
-        ctx.fillStyle = '#ffe680';
-        [[x+5, y+5], [x+w-11, y+5], [x+5, y+w-11], [x+w-11, y+w-11]].forEach(([ox, oy]) => {
-          ctx.fillRect(ox, oy, 6, 6);
-        });
-
-        // Inner frosted obsidian-glass chamber
-        const pad = 20;
-        drawPixelRect(ctx, x+pad, y+pad, w-pad*2, w-pad*2, '#18112b', '#ffe680');
-        ctx.fillStyle = 'rgba(255,255,255,0.07)';
-        ctx.fillRect(x+pad+3, y+pad+3, w-pad*2-6, 14);
-        ctx.strokeStyle = 'rgba(255,255,255,0.28)'; ctx.lineWidth = 1;
-        ctx.strokeRect(x+pad+3.5, y+pad+3.5, w-pad*2-7, w-pad*2-7);
-
-        YARD_SLOTS[pi].forEach(([sr, sc]) => {
-          const px = Math.round(sc*CELL + CELL/2), py = Math.round(sr*CELL + CELL/2);
-          drawPixelRect(ctx, px-11, py-11, 22, 22, '#2d214a', '#ffe680');
-          drawPixelRect(ctx, px-8, py-8, 16, 16, p.dark, p.light);
-          ctx.fillStyle = 'rgba(255,255,255,0.25)'; ctx.fillRect(px-6, py-7, 12, 2);
-        });
-      });
-
-      const cx = 6*CELL, cy = 6*CELL, cw = 3*CELL, midX = cx+cw/2, midY = cy+cw/2;
-      [
-        { p: PLAYERS_META[0], pts: [[cx,cy],[midX,midY],[cx,cy+cw]] },
-        { p: PLAYERS_META[1], pts: [[cx,cy],[cx+cw,cy],[midX,midY]] },
-        { p: PLAYERS_META[2], pts: [[cx+cw,cy],[cx+cw,cy+cw],[midX,midY]] },
-        { p: PLAYERS_META[3], pts: [[cx,cy+cw],[cx+cw,cy+cw],[midX,midY]] }
-      ].forEach(tr => {
-        ctx.beginPath(); ctx.moveTo(tr.pts[0][0], tr.pts[0][1]); ctx.lineTo(tr.pts[1][0], tr.pts[1][1]); ctx.lineTo(tr.pts[2][0], tr.pts[2][1]); ctx.closePath();
-        ctx.fillStyle = tr.p.color; ctx.fill(); ctx.strokeStyle = '#140e24'; ctx.lineWidth = 2; ctx.stroke();
-      });
-      drawPixelRect(ctx, midX-12, midY-12, 24, 24, '#ffd447', '#fff7cc');
-      drawPixelRect(ctx, midX-8, midY-8, 16, 16, '#fff2a6', '#b8770f');
-      ctx.fillStyle = '#8a4f00';
-      ctx.fillRect(midX-5, midY+2, 10, 2); ctx.fillRect(midX-5, midY-2, 2, 4); ctx.fillRect(midX-1, midY-4, 2, 6); ctx.fillRect(midX+3, midY-2, 2, 4);
-    }
-
-    // Funny Expressive Googly-Eyed Pixel Coins!
-    function drawFunnyCoin(px, py, player, isLegal, isShielded, hopArc = 0, squash = 1) {
-      const cx = Math.round(px), cy = Math.round(py);
-      ctx.fillStyle = 'rgba(0,0,0,0.48)';
-      const sw = Math.max(8, 15 - hopArc * 0.4);
-      ctx.fillRect(cx - sw / 2, cy + 5, sw, 4);
-
-      if (isLegal) {
-        ctx.strokeStyle = (Math.floor(pulseTick / 7) % 2) ? '#ffffff' : '#ffea8a';
-        ctx.lineWidth = 2; ctx.strokeRect(cx - 10, cy - 11, 20, 20);
-      } else if (isShielded) {
-        ctx.strokeStyle = '#67e8f9';
-        ctx.lineWidth = 1; ctx.strokeRect(cx - 9, cy - 10, 18, 18);
-      }
-
-      const drawY = Math.round(cy - hopArc), w = Math.round(14 * squash), h = Math.round(15 / squash), halfW = Math.round(w / 2);
-
-      // Outline & chubby coin body
-      ctx.fillStyle = '#120a1c'; ctx.fillRect(cx - halfW - 1, drawY - h + 3, w + 2, h + 2);
-      ctx.fillStyle = player.dark; ctx.fillRect(cx - halfW, drawY - h + 4, w, h);
-      ctx.fillStyle = player.color; ctx.fillRect(cx - halfW + 1, drawY - h + 4, w - 2, h - 2);
-      ctx.fillStyle = player.light; ctx.fillRect(cx - halfW + 2, drawY - h + 5, w - 4, 2);
-
-      // Funny Googly Eyes (with blinking!)
-      const blink = (pulseTick + player.id * 23) % 95 < 4;
-      const eyeY = drawY - h + 8;
-      if (blink) {
-        ctx.fillStyle = '#120a1c';
-        ctx.fillRect(cx - 4, eyeY + 1, 3, 1);
-        ctx.fillRect(cx + 1, eyeY + 1, 3, 1);
-      } else {
-        ctx.fillStyle = '#ffffff';
-        ctx.fillRect(cx - 5, eyeY, 4, 4);
-        ctx.fillRect(cx + 1, eyeY, 4, 4);
-        // Derpy pupils looking slightly cross-eyed or sideways!
-        const look = Math.floor(pulseTick / 25) % 2;
-        ctx.fillStyle = '#120a1c';
-        ctx.fillRect(cx - 4 + look, eyeY + 1, 2, 2);
-        ctx.fillRect(cx + 2 - look, eyeY + 1, 2, 2);
-      }
-
-      // Funny Mouth (grin + tiny pink tongue!)
-      ctx.fillStyle = '#2b0816';
-      ctx.fillRect(cx - 3, drawY - 3, 6, 2);
-      ctx.fillStyle = '#ff7eb6';
-      ctx.fillRect(cx, drawY - 2, 2, 2);
-    }
-
-    function drawAllTokens() {
+    function syncScene3D() {
+      if (!boardReady) return;
       const cellGroups = new Map();
       state.players.forEach((p, pi) => {
-        if (p.mode === 'off') return;
         p.tokens.forEach((t, ti) => {
+          const pivot = pawnGroups[pi][ti];
+          if (!pivot) return;
+          if (p.mode === 'off') {
+            pivot.visible = false;
+            return;
+          }
+          pivot.visible = true;
           if (activeAnim && activeAnim.playerIdx === pi && activeAnim.tokenIdx === ti) return;
-          const pos = getTokenGridPos(pi, t), key = `${pos[0].toFixed(2)},${pos[1].toFixed(2)}`;
+          const pos = getTokenGridPos(pi, t);
+          const key = `${pos[0].toFixed(2)},${pos[1].toFixed(2)}`;
           if (!cellGroups.has(key)) cellGroups.set(key, []);
           cellGroups.get(key).push({ pi, ti, t, pos });
         });
       });
-      const offsets = [[0,0],[-4,-3],[4,3],[-4,3],[4,-3],[0,-5],[0,5]];
+
+      const offsets = [[0,0],[-0.11,-0.08],[0.11,0.08],[-0.11,0.08],[0.11,-0.08],[0,-0.13],[0,0.13]];
       cellGroups.forEach(group => {
         group.forEach((item, idx) => {
           const [ox, oy] = group.length === 1 ? [0,0] : offsets[idx % offsets.length];
+          const wp = gridToWorld(item.pos[0], item.pos[1]);
+          const pivot = pawnGroups[item.pi][item.ti];
+          const ring = pawnRings[item.pi][item.ti];
           const isLegal = state.phase === 'SELECT_TOKEN' && item.pi === state.turn && isMyLocalTurn() && state.legalTokenIds.includes(item.ti);
-          // Check if shielded by stack rule
+
           const gIdx = getGlobalTrackIndex(item.pi, item.t.progress);
           let shielded = false;
           if (gIdx >= 0 && !SAFE_INDICES.has(gIdx)) {
             const alliesHere = group.filter(g => state.teamMode === '2v2' ? PLAYERS_META[g.pi].team === PLAYERS_META[item.pi].team : g.pi === item.pi);
             shielded = alliesHere.length >= 2;
           }
-          drawFunnyCoin(item.pos[1]*CELL + CELL/2 + ox, item.pos[0]*CELL + CELL/2 + oy, state.players[item.pi], isLegal, shielded, 0, 1);
+
+          const bob = isLegal ? (0.04 + 0.03 * Math.sin(pulseTick * 0.16)) : 0;
+          pivot.position.set(wp.x + ox * cellSize3D * 2.2, boardTopY + bob, wp.z + oy * cellSize3D * 2.2);
+          pivot.scale.setScalar(group.length > 1 ? 0.86 : 1.0);
+
+          if (ring) {
+            if (isLegal) {
+              ring.material.color.set('#ffe88a');
+              ring.material.opacity = 0.55 + 0.4 * Math.sin(pulseTick * 0.2);
+              const rs = 1.05 + 0.12 * Math.sin(pulseTick * 0.2);
+              ring.scale.setScalar(rs);
+            } else if (shielded) {
+              ring.material.color.set('#67e8f9');
+              ring.material.opacity = 0.72;
+              ring.scale.setScalar(1.0);
+            } else {
+              ring.material.opacity = 0;
+            }
+          }
         });
       });
+
+      // Active moving coin + Dynamic 3D Camera Focus!
+      let targetCamPos = CLASSIC_CAM_POS;
+      let targetCamLook = CLASSIC_CAM_LOOK;
+
       if (activeAnim) {
         const wp = activeAnim.waypoints[activeAnim.stepIdx];
         const prev = activeAnim.stepIdx === 0 ? activeAnim.fromPos : activeAnim.waypoints[activeAnim.stepIdx - 1].pos;
         const t = activeAnim.t;
-        const r = prev[0] + (wp.pos[0] - prev[0]) * t, c = prev[1] + (wp.pos[1] - prev[1]) * t;
-        drawFunnyCoin(c*CELL + CELL/2, r*CELL + CELL/2, state.players[activeAnim.playerIdx], false, false, Math.sin(t*Math.PI)*12, t<0.2?1.2:(t>0.85?1.22:0.86));
+        const r = prev[0] + (wp.pos[0] - prev[0]) * t;
+        const c = prev[1] + (wp.pos[1] - prev[1]) * t;
+        const worldPos = gridToWorld(r, c);
+        const hopY = Math.sin(t * Math.PI) * 0.38;
+        const pivot = pawnGroups[activeAnim.playerIdx][activeAnim.tokenIdx];
+        if (pivot) {
+          pivot.visible = true;
+          pivot.position.set(worldPos.x, boardTopY + hopY, worldPos.z);
+          const sq = t < 0.2 ? 1.1 : (t > 0.85 ? 1.12 : 0.92);
+          pivot.scale.set(sq, 1 / sq, sq);
+          const ring = pawnRings[activeAnim.playerIdx][activeAnim.tokenIdx];
+          if (ring) ring.material.opacity = 0;
+        }
+        // Focus 3D camera onto the moving coin!
+        const cxClamped = Math.max(-2.1, Math.min(2.1, worldPos.x));
+        const czClamped = Math.max(-2.1, Math.min(2.1, worldPos.z));
+        targetCamPos = new THREE.Vector3(cxClamped * 0.85, 2.55, czClamped + 2.35);
+        targetCamLook = new THREE.Vector3(worldPos.x, boardTopY + 0.15, worldPos.z);
       }
+
+      const camLerp = activeAnim ? 0.10 : 0.085;
+      camPosCur.lerp(targetCamPos, camLerp);
+      camLookCur.lerp(targetCamLook, camLerp * 1.15);
+
+      if (shakeFrames > 0) {
+        shakeFrames--;
+        camera3D.position.set(
+          camPosCur.x + (Math.random() - 0.5) * shakeAmp * 0.03,
+          camPosCur.y + (Math.random() - 0.5) * shakeAmp * 0.02,
+          camPosCur.z + (Math.random() - 0.5) * shakeAmp * 0.03
+        );
+      } else {
+        camera3D.position.copy(camPosCur);
+      }
+      camera3D.lookAt(camLookCur);
+
+      // Single 3D Dice tumble animation
+      if (dice1Group) {
+        if (diceAnim.phase === 'TUMBLE') {
+          dice1Group.position.set(dice1RestPos.x, dice1RestPos.y + Math.abs(Math.sin(pulseTick * 0.45)) * 0.45 + 0.15, dice1RestPos.z);
+          dice1Group.rotation.x += 0.34;
+          dice1Group.rotation.y += 0.41;
+          dice1Group.rotation.z += 0.22;
+        } else {
+          dice1Group.position.lerp(dice1RestPos, 0.25);
+          dice1Group.rotation.x += (0 - dice1Group.rotation.x) * 0.22;
+          dice1Group.rotation.z += (0 - dice1Group.rotation.z) * 0.22;
+        }
+      }
+
+      // 3D particles update
+      for (let i = particles3D.length - 1; i >= 0; i--) {
+        const p = particles3D[i];
+        p.mesh.position.x += p.vx;
+        p.mesh.position.y += p.vy;
+        p.mesh.position.z += p.vz;
+        p.vy -= 0.0045;
+        if (p.mesh.position.y < boardTopY + 0.03) {
+          p.mesh.position.y = boardTopY + 0.03;
+          p.vy *= -0.4;
+        }
+        p.life--;
+        p.mesh.scale.setScalar(Math.max(0.1, p.life / 28));
+        if (p.life <= 0) {
+          scene3D.remove(p.mesh);
+          p.mesh.material.dispose();
+          particles3D.splice(i, 1);
+        }
+      }
+
+      renderer3D.render(scene3D, camera3D);
     }
 
     function drawDice() {
@@ -1190,22 +1416,7 @@
           }
         }
       }
-      ctx.save();
-      if (shakeFrames > 0) { shakeFrames--; ctx.translate(Math.round((Math.random()-0.5)*shakeAmp*2), Math.round((Math.random()-0.5)*shakeAmp*2)); }
-      drawBoard(); drawAllTokens();
-      for (let i = particles.length - 1; i >= 0; i--) {
-        const p = particles[i]; p.x += p.vx; p.y += p.vy; p.vy += 0.12; p.life--;
-        ctx.fillStyle = p.color; ctx.fillRect(Math.round(p.x), Math.round(p.y), p.size, p.size);
-        if (p.life <= 0) particles.splice(i, 1);
-      }
-      for (let i = floatingTexts.length - 1; i >= 0; i--) {
-        const ft = floatingTexts[i]; ft.y -= 0.45; ft.life--;
-        ctx.font = 'bold 9px "Press Start 2P", monospace'; ctx.textAlign = 'center';
-        ctx.fillStyle = '#000'; ctx.fillText(ft.text, Math.round(ft.x)+1, Math.round(ft.y)+1);
-        ctx.fillStyle = ft.color; ctx.fillText(ft.text, Math.round(ft.x), Math.round(ft.y));
-        if (ft.life <= 0) floatingTexts.splice(i, 1);
-      }
-      ctx.restore();
+      syncScene3D();
       drawDice();
       requestAnimationFrame(tick);
     }
@@ -1262,19 +1473,59 @@
       } catch (_) { setOnlineStatus('Invalid WebSocket URL.'); }
     }
 
+    const raycaster3D = new THREE.Raycaster();
+    const boardPlane3D = new THREE.Plane(new THREE.Vector3(0, 1, 0), -boardTopY);
+
     ludoCanvas.addEventListener('click', (e) => {
-      if (state.phase !== 'SELECT_TOKEN' || !isMyLocalTurn()) return;
-      const curr = state.players[state.turn], rect = ludoCanvas.getBoundingClientRect();
-      const x = ((e.clientX - rect.left) / rect.width) * PIXEL_RES, y = ((e.clientY - rect.top) / rect.height) * PIXEL_RES;
-      let bestId = -1, bestDist = 22;
-      for (const tid of state.legalTokenIds) {
-        const pos = getTokenGridPos(state.turn, curr.tokens[tid]);
-        const d = Math.hypot(x - (pos[1]*CELL + CELL/2), y - (pos[0]*CELL + CELL/2));
-        if (d < bestDist) { bestDist = d; bestId = tid; }
+      if (!boardReady) return;
+      const rect = ludoCanvas.getBoundingClientRect();
+      const ndc = new THREE.Vector2(
+        ((e.clientX - rect.left) / rect.width) * 2 - 1,
+        -((e.clientY - rect.top) / rect.height) * 2 + 1
+      );
+      raycaster3D.setFromCamera(ndc, camera3D);
+
+      // Allow clicking the single 3D dice on the board to roll!
+      if (state.phase === 'WAIT_ROLL' && isMyLocalTurn() && dice1Group) {
+        const dHits = raycaster3D.intersectObject(dice1Group, true);
+        if (dHits.length > 0) {
+          triggerRoll(null);
+          return;
+        }
       }
-      if (bestId !== -1) {
-        if (state.onlineMode) sendWS({ type: 'MOVE', tokenId: bestId });
-        else executeMove(state.turn, bestId, state.diceValue);
+
+      if (state.phase !== 'SELECT_TOKEN' || !isMyLocalTurn()) return;
+
+      // 1. Direct 3D mesh hit on legal pawns
+      const legalPivots = state.legalTokenIds.map(tid => pawnGroups[state.turn][tid]).filter(Boolean);
+      const meshHits = raycaster3D.intersectObjects(legalPivots, true);
+      if (meshHits.length > 0) {
+        let obj = meshHits[0].object;
+        while (obj && obj.userData?.tokenIdx === undefined) obj = obj.parent;
+        if (obj && obj.userData?.tokenIdx !== undefined) {
+          const tid = obj.userData.tokenIdx;
+          if (state.onlineMode) sendWS({ type: 'MOVE', tokenId: tid });
+          else executeMove(state.turn, tid, state.diceValue);
+          return;
+        }
+      }
+
+      // 2. Fallback board-plane proximity hit
+      boardPlane3D.constant = -boardTopY;
+      const hitPt = new THREE.Vector3();
+      if (raycaster3D.ray.intersectPlane(boardPlane3D, hitPt)) {
+        const curr = state.players[state.turn];
+        let bestId = -1, bestDist = cellSize3D * 1.15;
+        for (const tid of state.legalTokenIds) {
+          const pos = getTokenGridPos(state.turn, curr.tokens[tid]);
+          const wp = gridToWorld(pos[0], pos[1]);
+          const d = Math.hypot(hitPt.x - wp.x, hitPt.z - wp.z);
+          if (d < bestDist) { bestDist = d; bestId = tid; }
+        }
+        if (bestId !== -1) {
+          if (state.onlineMode) sendWS({ type: 'MOVE', tokenId: bestId });
+          else executeMove(state.turn, bestId, state.diceValue);
+        }
       }
     });
 
