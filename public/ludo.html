@@ -597,12 +597,16 @@
     scene3D.background = new THREE.Color('#080612');
 
     const camera3D = new THREE.PerspectiveCamera(42, 1, 0.1, 60);
-    const CLASSIC_CAM_POS = new THREE.Vector3(0, 8.65, 0.001);
+    const CLASSIC_CAM_POS = new THREE.Vector3(0, 8.65, 0);
     const CLASSIC_CAM_LOOK = new THREE.Vector3(0, 0, 0);
+    const CLASSIC_CAM_QUAT = new THREE.Quaternion().setFromEuler(new THREE.Euler(-Math.PI / 2, 0, 0));
     const camPosCur = CLASSIC_CAM_POS.clone();
-    const camLookCur = CLASSIC_CAM_LOOK.clone();
+    const camQuatCur = CLASSIC_CAM_QUAT.clone();
+    const _camTargetQuat = new THREE.Quaternion();
+    const _camLookMat = new THREE.Matrix4();
+    const _camWorldUp = new THREE.Vector3(0, 1, 0);
     camera3D.position.copy(camPosCur);
-    camera3D.lookAt(camLookCur);
+    camera3D.quaternion.copy(camQuatCur);
 
     function resize3D() {
       const wrap = ludoCanvas.parentElement;
@@ -721,9 +725,11 @@
           const fullHalf = Math.max(fullBox.max.x - fullBox.min.x, fullBox.max.z - fullBox.min.z) * 0.5;
           if (fullHalf > 0.5) {
             const fitY = (fullHalf / Math.tan(THREE.MathUtils.degToRad(camera3D.fov * 0.5))) * 0.99;
-            CLASSIC_CAM_POS.set(0, fitY, 0.001);
+            CLASSIC_CAM_POS.set(0, fitY, 0);
             camPosCur.copy(CLASSIC_CAM_POS);
+            camQuatCur.copy(CLASSIC_CAM_QUAT);
             camera3D.position.copy(CLASSIC_CAM_POS);
+            camera3D.quaternion.copy(CLASSIC_CAM_QUAT);
           }
 
           // Reparent each pawn into a clean world-space pivot with bottom-center at local (0,0,0)
@@ -1071,7 +1077,7 @@
             diceAnim.displayVal = finalVal; diceAnim.scaleX = 1.36; diceAnim.scaleY = 0.70;
             diceShockwave = 1;
             sfx.diceLock(finalVal === 6);
-            if (finalVal === 6) { spawnDiceSparks('#ffd036', 16); shakeFrames = 6; shakeAmp = 2; }
+            if (finalVal === 6) { spawnDiceSparks('#ffd036', 16); }
             else spawnDiceSparks('#ffffff', 6);
             onDiceLanded(finalVal);
           }
@@ -1471,11 +1477,25 @@
         targetCamLook = new THREE.Vector3(worldPos.x, boardTopY + 0.15, worldPos.z);
       }
 
-      const camLerp = captureAction ? 0.14 : (activeAnim ? 0.10 : 0.085);
-      camPosCur.lerp(targetCamPos, camLerp);
-      camLookCur.lerp(targetCamLook, camLerp * 1.15);
+      if (captureAction || activeAnim) {
+        _camLookMat.lookAt(targetCamPos, targetCamLook, _camWorldUp);
+        _camTargetQuat.setFromRotationMatrix(_camLookMat);
+      } else {
+        _camTargetQuat.copy(CLASSIC_CAM_QUAT);
+      }
 
-      if (shakeFrames > 0) {
+      const camLerp = captureAction ? 0.14 : (activeAnim ? 0.10 : 0.12);
+      camPosCur.lerp(targetCamPos, camLerp);
+      camQuatCur.slerp(_camTargetQuat, camLerp);
+
+      if (!captureAction && !activeAnim &&
+          camPosCur.distanceToSquared(CLASSIC_CAM_POS) < 0.0001 &&
+          camQuatCur.angleTo(CLASSIC_CAM_QUAT) < 0.001) {
+        camPosCur.copy(CLASSIC_CAM_POS);
+        camQuatCur.copy(CLASSIC_CAM_QUAT);
+      }
+
+      if (shakeFrames > 0 && captureAction) {
         shakeFrames--;
         camera3D.position.set(
           camPosCur.x + (Math.random() - 0.5) * shakeAmp * 0.03,
@@ -1483,9 +1503,10 @@
           camPosCur.z + (Math.random() - 0.5) * shakeAmp * 0.03
         );
       } else {
+        shakeFrames = 0;
         camera3D.position.copy(camPosCur);
       }
-      camera3D.lookAt(camLookCur);
+      camera3D.quaternion.copy(camQuatCur);
 
       // Single 3D Dice tumble + exact face-up landing (1..6)
       if (!window.__DICE_FACE_QUATS) {
