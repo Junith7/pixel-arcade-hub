@@ -664,27 +664,43 @@
       ring.position.y = 0.02;
       g.add(ring);
 
-      if (frogTemplate) {
+      if (frogTemplate && THREE.SkeletonUtils) {
         const model = THREE.SkeletonUtils.clone(frogTemplate);
-        model.scale.setScalar(1.35);
+        model.updateMatrixWorld(true);
+        const fBox = new THREE.Box3().setFromObject(model);
+        const fSize = new THREE.Vector3();
+        fBox.getSize(fSize);
+        const sc = 0.85 / Math.max(0.01, fSize.y);
+        model.scale.setScalar(sc);
+        model.position.y = -fBox.min.y * sc;
+
         const tintCol = new THREE.Color(def.color);
         const eyeBones = [];
 
         model.traverse((obj) => {
           if (obj.isMesh || obj.isSkinnedMesh) {
+            obj.frustumCulled = false;
             obj.castShadow = true;
             obj.receiveShadow = true;
             if (obj.material) {
-              const m = obj.material.clone();
-              m.color.lerp(tintCol, 0.68);
-              m.emissive = tintCol.clone();
-              m.emissiveIntensity = 0.24;
-              if (m.roughness !== undefined) m.roughness = 0.35;
+              const origMap = obj.material.map || null;
+              const baseCol = new THREE.Color(0xffffff).lerp(tintCol, 0.72);
+              const m = new THREE.MeshStandardMaterial({
+                map: origMap,
+                color: baseCol,
+                emissive: tintCol.clone(),
+                emissiveIntensity: 0.28,
+                roughness: 0.38,
+                metalness: 0.08,
+                skinning: !!obj.isSkinnedMesh,
+                side: THREE.DoubleSide
+              });
+              m.needsUpdate = true;
               obj.material = m;
             }
           }
-          if (obj.isBone && (obj.name.includes('Bone031') || obj.name.includes('Bone003'))) {
-            if (obj.name.includes('Bone031')) eyeBones.push(obj);
+          if (obj.isBone && obj.name.includes('Bone031')) {
+            eyeBones.push(obj);
           }
         });
 
