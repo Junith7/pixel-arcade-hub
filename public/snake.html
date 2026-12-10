@@ -8,6 +8,8 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&family=Silkscreen:wght@400;700&display=swap" rel="stylesheet" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/loaders/GLTFLoader.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/utils/SkeletonUtils.js"></script>
   <style>
     :root {
       --bg-wood: #231107;
@@ -363,7 +365,31 @@
         if (six) [523,659,784].forEach((f,i) => this.tone(f, 0.1, 'square', 0.13, null, i*0.06));
         else this.tone(180, 0.08, 'triangle', 0.15, 80);
       }
-      step(i) { this.tone(280 + (i % 6) * 28, 0.055, 'triangle', 0.11, 420); }
+      step(i) { this.frogRibbit(i); }
+      frogRibbit(i = 0) {
+        if (!this.enabled) return;
+        this.init(); if (!this.ctx) return;
+        const now = this.ctx.currentTime;
+        const pitch = 1 + ((i % 4) - 1.5) * 0.05;
+        // Two-pulse resonant frog croak ("ribb-it!")
+        [[0, 0.075, 130 * pitch, 235 * pitch], [0.095, 0.11, 155 * pitch, 310 * pitch]].forEach(([off, dur, f0, f1]) => {
+          const t = now + off;
+          const osc = this.ctx.createOscillator();
+          const filter = this.ctx.createBiquadFilter();
+          const g = this.ctx.createGain();
+          osc.type = 'sawtooth';
+          osc.frequency.setValueAtTime(f0, t);
+          osc.frequency.exponentialRampToValueAtTime(f1, t + dur);
+          filter.type = 'bandpass';
+          filter.frequency.setValueAtTime(520 * pitch, t);
+          filter.Q.setValueAtTime(3.2, t);
+          g.gain.setValueAtTime(0.01, t);
+          g.gain.linearRampToValueAtTime(0.24, t + 0.02);
+          g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+          osc.connect(filter); filter.connect(g); g.connect(this.ctx.destination);
+          osc.start(t); osc.stop(t + dur + 0.02);
+        });
+      }
       climb(i) { this.tone(360 + i * 45, 0.07, 'square', 0.1, 520 + i * 45); }
       snakeHorrorHiss() {
         if (!this.enabled) return;
@@ -622,15 +648,105 @@
       });
     }
 
-    // Glossy 3D Pawn Tokens
+    // 3D Jumping Frog Players (frog_pet.glb) with 4 colors, blinking, ribbit & reactions
+    let frogTemplate = null;
+    let frogClips = [];
+    const frogClock = new THREE.Clock();
+
+    function populateFrogIntoGroup(g, def) {
+      while (g.children.length > 0) g.remove(g.children[0]);
+
+      // Colored neon ring under the frog so all 4 players are crystal clear
+      const ringGeo = new THREE.RingGeometry(0.42, 0.56, 28);
+      const ringMat = new THREE.MeshBasicMaterial({ color: def.color, side: THREE.DoubleSide, transparent: true, opacity: 0.78 });
+      const ring = new THREE.Mesh(ringGeo, ringMat);
+      ring.rotation.x = -Math.PI / 2;
+      ring.position.y = 0.02;
+      g.add(ring);
+
+      if (frogTemplate) {
+        const model = THREE.SkeletonUtils.clone(frogTemplate);
+        model.scale.setScalar(1.35);
+        const tintCol = new THREE.Color(def.color);
+        const eyeBones = [];
+
+        model.traverse((obj) => {
+          if (obj.isMesh || obj.isSkinnedMesh) {
+            obj.castShadow = true;
+            obj.receiveShadow = true;
+            if (obj.material) {
+              const m = obj.material.clone();
+              m.color.lerp(tintCol, 0.68);
+              m.emissive = tintCol.clone();
+              m.emissiveIntensity = 0.24;
+              if (m.roughness !== undefined) m.roughness = 0.35;
+              obj.material = m;
+            }
+          }
+          if (obj.isBone && (obj.name.includes('Bone031') || obj.name.includes('Bone003'))) {
+            if (obj.name.includes('Bone031')) eyeBones.push(obj);
+          }
+        });
+
+        g.add(model);
+
+        const mixer = new THREE.AnimationMixer(model);
+        const actions = {};
+        frogClips.forEach((clip) => {
+          const act = mixer.clipAction(clip);
+          actions[clip.name] = act;
+        });
+        if (actions.stand) actions.stand.play();
+
+        g.userData.frog = {
+          model,
+          mixer,
+          actions,
+          currentAnim: 'stand',
+          eyeBones,
+          blinkTimer: 1.5 + Math.random() * 2.5,
+          blinkProgress: -1,
+          targetYaw: 0
+        };
+      } else {
+        // Temporary fallback until GLB finishes loading
+        const mat = new THREE.MeshStandardMaterial({ color: def.color, roughness: 0.25, metalness: 0.1 });
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.42, 0.18, 12), mat); base.position.y = 0.1; base.castShadow = true;
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.28, 12, 12), mat); head.position.y = 0.38; head.castShadow = true;
+        g.add(base, head);
+      }
+    }
+
+    function setFrogAnim(meshGroup, animName) {
+      const f = meshGroup && meshGroup.userData && meshGroup.userData.frog;
+      if (!f || !f.actions[animName] || f.currentAnim === animName) return;
+      const prev = f.actions[f.currentAnim];
+      const next = f.actions[animName];
+      if (prev) prev.fadeOut(0.12);
+      next.reset().fadeIn(0.12).play();
+      f.currentAnim = animName;
+    }
+
     function buildPawnMesh(def) {
       const g = new THREE.Group();
-      const mat = new THREE.MeshStandardMaterial({ color: def.color, roughness: 0.25, metalness: 0.1 });
-      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.42, 0.18, 12), mat); base.position.y = 0.1; base.castShadow = true;
-      const body = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.75, 12), mat); body.position.y = 0.52; body.castShadow = true;
-      const head = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 12), mat); head.position.y = 0.96; head.castShadow = true;
-      g.add(base, body, head);
+      g.userData.def = def;
+      populateFrogIntoGroup(g, def);
       return g;
+    }
+
+    if (typeof THREE.GLTFLoader === 'function') {
+      new THREE.GLTFLoader().load('/models/frog_pet.glb', (gltf) => {
+        frogTemplate = gltf.scene;
+        frogClips = gltf.animations || [];
+        // Upgrade any already-spawned players
+        if (typeof state !== 'undefined' && Array.isArray(state.players)) {
+          state.players.forEach((p) => {
+            if (p && p.mesh && p.mesh.userData && p.mesh.userData.def) {
+              populateFrogIntoGroup(p.mesh, p.mesh.userData.def);
+            }
+          });
+        }
+      });
     }
 
     let camState = { yaw: 0.15, pitch: 0.88, dist: 17, target: new THREE.Vector3(0, 0, 0), autoFollow: true };
@@ -834,7 +950,29 @@
 
     function animate() {
       requestAnimationFrame(animate);
+      const dt = Math.min(0.05, frogClock.getDelta());
       if (window.__GAME_PAUSED) { renderer.render(scene, camera); return; }
+
+      // Update all frogs' animation mixers & periodic eye blinking
+      state.players.forEach((pl) => {
+        const f = pl && pl.mesh && pl.mesh.userData && pl.mesh.userData.frog;
+        if (!f) return;
+        f.mixer.update(dt);
+        f.blinkTimer -= dt;
+        if (f.blinkTimer <= 0 && f.blinkProgress < 0) {
+          f.blinkProgress = 0;
+          f.blinkTimer = 2.2 + Math.random() * 2.8;
+        }
+        if (f.blinkProgress >= 0) {
+          f.blinkProgress += dt * 7.5;
+          const shut = Math.sin(Math.min(1, f.blinkProgress) * Math.PI);
+          f.eyeBones.forEach((b) => { b.scale.y = Math.max(0.12, 1 - shut * 0.88); });
+          if (f.blinkProgress >= 1) {
+            f.blinkProgress = -1;
+            f.eyeBones.forEach((b) => { b.scale.y = 1; });
+          }
+        }
+      });
 
       if (activeMotion) {
         const p = state.players[activeMotion.playerIdx];
@@ -842,13 +980,25 @@
           if (activeMotion.t === 0) sfx.step(activeMotion.idx);
           activeMotion.t += 0.042;
           const nextPos = getTileCoords(activeMotion.pathTiles[activeMotion.idx]);
-          const lerpPos = new THREE.Vector3().lerpVectors(activeMotion.fromPos, nextPos, Math.min(1, activeMotion.t));
-          lerpPos.y = 0.05 + Math.sin(Math.min(1, activeMotion.t) * Math.PI) * 0.65;
+          const dx = nextPos.x - activeMotion.fromPos.x;
+          const dz = nextPos.z - activeMotion.fromPos.z;
+          if (Math.hypot(dx, dz) > 0.01) {
+            const targetYaw = Math.atan2(dx, dz);
+            p.mesh.rotation.y = targetYaw;
+          }
+          setFrogAnim(p.mesh, 'run');
+          const hopT = Math.min(1, activeMotion.t);
+          const lerpPos = new THREE.Vector3().lerpVectors(activeMotion.fromPos, nextPos, hopT);
+          lerpPos.y = 0.05 + Math.sin(hopT * Math.PI) * 0.82;
           p.mesh.position.copy(lerpPos);
+          const sq = hopT < 0.18 ? 1.12 : (hopT > 0.85 ? 1.14 : 0.92);
+          p.mesh.scale.set(sq, 1 / sq, sq);
 
           if (activeMotion.t >= 1) {
             activeMotion.fromPos = nextPos; activeMotion.idx++; activeMotion.t = 0;
             if (activeMotion.idx >= activeMotion.pathTiles.length) {
+              p.mesh.scale.set(1, 1, 1);
+              setFrogAnim(p.mesh, 'stand');
               const landed = activeMotion.destTile; p.tile = landed; activeMotion = null;
               if (mysteryDoors[landed]) {
                 const door = mysteryDoors[landed];
@@ -886,9 +1036,18 @@
               // Fast tongue flick during entry!
               d.tongueGroup.scale.z = 0.4 + Math.abs(Math.sin(m.timer * 22)) * 1.3;
               d.tongueGroup.rotation.y = Math.sin(m.timer * 32) * 0.3;
+              // Frog shivers in fear at snake spot!
+              setFrogAnim(p.mesh, 'gethit');
+              p.mesh.position.x = tilePos.x + Math.sin(m.timer * 64) * 0.085;
+              p.mesh.position.z = tilePos.z + Math.cos(m.timer * 56) * 0.065;
+              p.mesh.rotation.z = Math.sin(m.timer * 54) * 0.14;
             } else {
               d.ladderGroup.position.z = -0.1 + prog * 0.55;
               d.ladderGroup.rotation.x = prog * 0.35;
+              // Frog jumps happily when seeing a ladder!
+              setFrogAnim(p.mesh, 'attack01');
+              p.mesh.position.y = 0.05 + Math.abs(Math.sin(m.timer * 14)) * 0.72;
+              p.mesh.rotation.z = 0;
             }
             if (prog >= 1) { m.stage = 'ENTER'; m.timer = 0; if (d.type === 'snake') sfx.snakeBite(); if (window.__haptic) window.__haptic([110, 40, 130]); }
           } else if (m.stage === 'ENTER') {
@@ -915,6 +1074,8 @@
             }
             if (prog >= 1) {
               camState.dist = 17;
+              p.mesh.rotation.z = 0;
+              setFrogAnim(p.mesh, 'stand');
               const dest = d.dest; activeMotion = null;
               finalizeTileLanding(p.id, dest);
             }
