@@ -662,6 +662,7 @@
     let net = { ws: null, roomCode: null, isHost: false, mySeat: -1 };
     let diceAnim = { phase: 'IDLE', scaleX: 1, scaleY: 1, angle: 0, displayVal: 6 };
     let activeMotion = null;
+    let pendingRolls = [];
 
     const diceCanvas = document.getElementById('diceCanvas'), dCtx = diceCanvas.getContext('2d');
     dCtx.imageSmoothingEnabled = false;
