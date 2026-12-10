@@ -588,12 +588,12 @@
     renderer3D.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     renderer3D.outputEncoding = THREE.sRGBEncoding;
     renderer3D.toneMapping = THREE.ACESFilmicToneMapping;
-    renderer3D.toneMappingExposure = 1.12;
+    renderer3D.toneMappingExposure = 0.94;
     renderer3D.shadowMap.enabled = true;
     renderer3D.shadowMap.type = THREE.PCFSoftShadowMap;
 
     const scene3D = new THREE.Scene();
-    scene3D.background = new THREE.Color('#0c0918');
+    scene3D.background = new THREE.Color('#080612');
 
     const camera3D = new THREE.PerspectiveCamera(42, 1, 0.1, 60);
     const CLASSIC_CAM_POS = new THREE.Vector3(0, 8.9, 1.15);
@@ -615,10 +615,10 @@
     window.addEventListener('resize', resize3D);
     setTimeout(resize3D, 50);
 
-    // Studio Lighting
-    const hemiLight = new THREE.HemisphereLight('#fff7e8', '#261e42', 1.18);
+    // Studio Lighting (balanced so darkened board lets neon coins pop!)
+    const hemiLight = new THREE.HemisphereLight('#e8e2ff', '#1b1430', 0.88);
     scene3D.add(hemiLight);
-    const keyLight = new THREE.DirectionalLight('#fff2db', 1.35);
+    const keyLight = new THREE.DirectionalLight('#fff2db', 1.05);
     keyLight.position.set(4.5, 11, 5.5);
     keyLight.castShadow = true;
     keyLight.shadow.mapSize.set(1024, 1024);
@@ -644,6 +644,9 @@
     let dice1RestPos = new THREE.Vector3(0, 0.22, 0);
     const particles3D = [];
     const particleGeo = new THREE.SphereGeometry(0.045, 8, 8);
+
+    const NEON_PALETTE = ['#ff2e58', '#1aff8c', '#ffe23b', '#2ea8ff'];
+    let captureAction = null; // 2s Slow-Motion Action Mode + Ragdoll Tumble
 
     const PAWN_NAME_MAP = [
       ['Pawn.008', 'Pawn.004', 'Pawn.007', 'Pawn.009'], // 0: RED
@@ -677,11 +680,19 @@
           let boardBodyObj = null;
           const foundByNorm = new Map();
           root.traverse((obj) => {
+            const nn = normName(obj.name);
             if (obj.isMesh) {
               obj.castShadow = true;
               obj.receiveShadow = true;
+              // Point 1: Darken ONLY board meshes so neon coins stand out clearly
+              if (!nn.startsWith('pawn') && !nn.startsWith('dice') && obj.material) {
+                const darkMat = obj.material.clone();
+                darkMat.color.multiplyScalar(0.38);
+                if (darkMat.roughness !== undefined) darkMat.roughness = 0.88;
+                if (darkMat.metalness !== undefined) darkMat.metalness = 0.04;
+                obj.material = darkMat;
+              }
             }
-            const nn = normName(obj.name);
             if (nn.includes('boardbody')) {
               boardBodyObj = obj;
             }
@@ -725,6 +736,15 @@
                     cloned.visible = true;
                     cloned.castShadow = true;
                     cloned.receiveShadow = true;
+                    // Point 2: Neon style coins
+                    if (cloned.material) {
+                      const nMat = cloned.material.clone();
+                      nMat.emissive = new THREE.Color(NEON_PALETTE[seatIdx]);
+                      nMat.emissiveIntensity = 0.52;
+                      if (nMat.roughness !== undefined) nMat.roughness = 0.22;
+                      if (nMat.metalness !== undefined) nMat.metalness = 0.28;
+                      cloned.material = nMat;
+                    }
                     // Apply world transform of child relative to (pCenter.x, bottomY, pCenter.z)
                     const m = child.matrixWorld.clone();
                     const invShift = new THREE.Matrix4().makeTranslation(-pCenter.x, -bottomY, -pCenter.z);
@@ -929,7 +949,7 @@
       state.turn = state.players.findIndex(p => p.mode !== 'off');
       state.phase = 'GATE';
       state.diceValue = 6; state.sixStreak = 0; state.legalTokenIds = []; state.winner = null;
-      activeAnim = null; particles = []; floatingTexts = []; diceParticles = [];
+      activeAnim = null; captureAction = null; particles = []; floatingTexts = []; diceParticles = [];
       diceAnim = { phase: 'IDLE', scaleX: 1, scaleY: 1, offsetY: 0, angle: 0, displayVal: 6 };
 
       document.getElementById('modeBadge').textContent = `${teamMode === '2v2' ? '2 vs 2 TEAMS' : 'SOLO FFA'} • 16-BIT GLASSY ROYAL`;
@@ -1153,13 +1173,57 @@
         const gIdx = getGlobalTrackIndex(playerIdx, finalProg);
         const victims = countCapturableAt(gIdx, playerIdx);
         if (victims.length > 0) {
-          bonusRoll = true; hitStopFrames = 5; shakeFrames = 10; shakeAmp = 4;
+          bonusRoll = true; hitStopFrames = 6; shakeFrames = 14; shakeAmp = 5;
           sfx.capture(); if (window.__haptic) window.__haptic([90, 35, 110]);
-          victims.forEach(v => {
-            state.players[v.playerIdx].tokens[v.tokenIdx].progress = -1;
-            spawnBurst(pos[1] + 0.5, pos[0] + 0.5, state.players[v.playerIdx].color, 22, true);
+          const hitWorld = gridToWorld(pos[0], pos[1]);
+          spawnBurst(pos[1] + 0.5, pos[0] + 0.5, NEON_PALETTE[playerIdx], 28, true);
+          spawnFloatingText(pos[1] + 0.5, pos[0] + 0.2, 'CRUNCH! SLOW-MO', '#fff2a6');
+
+          const ragdolls = victims.map((v, vi) => {
+            const ang = (vi * 1.4) + Math.random() * Math.PI * 2;
+            const pivot = pawnGroups[v.playerIdx][v.tokenIdx];
+            if (pivot) {
+              pivot.visible = true;
+              pivot.position.set(hitWorld.x, boardTopY + 0.04, hitWorld.z);
+            }
+            return {
+              playerIdx: v.playerIdx,
+              tokenIdx: v.tokenIdx,
+              pivot,
+              vx: Math.cos(ang) * (0.045 + Math.random() * 0.025),
+              vy: 0.115 + Math.random() * 0.03,
+              vz: Math.sin(ang) * (0.045 + Math.random() * 0.025),
+              rx: (Math.random() - 0.5) * 0.28,
+              ry: (Math.random() - 0.5) * 0.24,
+              rz: (Math.random() - 0.5) * 0.28
+            };
           });
-          spawnFloatingText(pos[1] + 0.5, pos[0] + 0.2, 'CRUNCH! +1 ROLL', '#fff2a6');
+
+          state.phase = 'ACTION_CAM';
+          updateHUD();
+          captureAction = {
+            attackerIdx: playerIdx,
+            attackerTokenIdx: tokenIdx,
+            hitWorld,
+            ragdolls,
+            elapsed: 0,
+            duration: 2.0, // 2-second slow-motion action mode!
+            onDone: () => {
+              ragdolls.forEach(r => {
+                state.players[r.playerIdx].tokens[r.tokenIdx].progress = -1;
+                if (r.pivot) {
+                  r.pivot.rotation.set(0, 0, 0);
+                  r.pivot.scale.setScalar(1);
+                }
+              });
+              updateHUD();
+              setStatus(`${player.displayName} gets a BONUS ROLL!`);
+              state.phase = 'WAIT_ROLL';
+              updateHUD();
+              maybeTriggerCPU();
+            }
+          };
+          return;
         }
       }
 
@@ -1232,8 +1296,29 @@
       c.fillStyle = fill; c.fillRect(Math.round(x), Math.round(y), Math.round(w), Math.round(h));
       if (border) { c.strokeStyle = border; c.lineWidth = 1; c.strokeRect(Math.round(x)+0.5, Math.round(y)+0.5, Math.round(w)-1, Math.round(h)-1); }
     }
+    function spawnSparkTrail(wx, wy, wz, color) {
+      if (!boardReady) return;
+      const mat = new THREE.MeshBasicMaterial({ color });
+      const mesh = new THREE.Mesh(particleGeo, mat);
+      mesh.position.set(wx + (Math.random() - 0.5) * 0.08, wy + 0.06, wz + (Math.random() - 0.5) * 0.08);
+      mesh.scale.setScalar(0.75);
+      scene3D.add(mesh);
+      particles3D.push({
+        mesh,
+        vx: (Math.random() - 0.5) * 0.022,
+        vy: 0.02 + Math.random() * 0.025,
+        vz: (Math.random() - 0.5) * 0.022,
+        life: 14 + Math.floor(Math.random() * 8)
+      });
+    }
+
     function syncScene3D() {
       if (!boardReady) return;
+      const ragdollSet = new Set();
+      if (captureAction) {
+        captureAction.ragdolls.forEach(r => ragdollSet.add(`${r.playerIdx}-${r.tokenIdx}`));
+      }
+
       const cellGroups = new Map();
       state.players.forEach((p, pi) => {
         p.tokens.forEach((t, ti) => {
@@ -1245,6 +1330,7 @@
           }
           pivot.visible = true;
           if (activeAnim && activeAnim.playerIdx === pi && activeAnim.tokenIdx === ti) return;
+          if (ragdollSet.has(`${pi}-${ti}`)) return;
           const pos = getTokenGridPos(pi, t);
           const key = `${pos[0].toFixed(2)},${pos[1].toFixed(2)}`;
           if (!cellGroups.has(key)) cellGroups.set(key, []);
@@ -1268,47 +1354,103 @@
             shielded = alliesHere.length >= 2;
           }
 
-          const bob = isLegal ? (0.04 + 0.03 * Math.sin(pulseTick * 0.16)) : 0;
+          const bob = isLegal ? (0.05 + 0.035 * Math.sin(pulseTick * 0.18)) : 0;
           pivot.position.set(wp.x + ox * cellSize3D * 2.2, boardTopY + bob, wp.z + oy * cellSize3D * 2.2);
+          pivot.rotation.set(0, 0, 0);
           pivot.scale.setScalar(group.length > 1 ? 0.86 : 1.0);
 
           if (ring) {
             if (isLegal) {
-              ring.material.color.set('#ffe88a');
-              ring.material.opacity = 0.55 + 0.4 * Math.sin(pulseTick * 0.2);
-              const rs = 1.05 + 0.12 * Math.sin(pulseTick * 0.2);
-              ring.scale.setScalar(rs);
+              ring.material.color.set('#fff099');
+              ring.material.opacity = 0.65 + 0.35 * Math.sin(pulseTick * 0.22);
+              ring.scale.setScalar(1.12 + 0.16 * Math.sin(pulseTick * 0.22));
             } else if (shielded) {
               ring.material.color.set('#67e8f9');
-              ring.material.opacity = 0.72;
-              ring.scale.setScalar(1.0);
+              ring.material.opacity = 0.78;
+              ring.scale.setScalar(1.05);
             } else {
-              ring.material.opacity = 0;
+              // Subtle permanent neon aura ring under active coins
+              ring.material.color.set(NEON_PALETTE[item.pi]);
+              ring.material.opacity = 0.38;
+              ring.scale.setScalar(0.95);
             }
           }
         });
       });
 
-      // Active moving coin + Dynamic 3D Camera Focus!
       let targetCamPos = CLASSIC_CAM_POS;
       let targetCamLook = CLASSIC_CAM_LOOK;
 
-      if (activeAnim) {
+      if (captureAction) {
+        // Point 3: 2-second Slow-Motion Action Cam + Ragdoll Tumble!
+        captureAction.elapsed += 1 / 60;
+        const hw = captureAction.hitWorld;
+        const attPivot = pawnGroups[captureAction.attackerIdx][captureAction.attackerTokenIdx];
+        if (attPivot) {
+          attPivot.position.set(hw.x, boardTopY + Math.max(0, Math.sin(captureAction.elapsed * 4) * 0.08), hw.z);
+          attPivot.scale.setScalar(1.12);
+        }
+
+        // Slow-motion ragdoll physics step (0.45x speed)
+        captureAction.ragdolls.forEach(r => {
+          if (!r.pivot) return;
+          const p = r.pivot;
+          p.position.x += r.vx * 0.48;
+          p.position.y += r.vy * 0.48;
+          p.position.z += r.vz * 0.48;
+          r.vy -= 0.0042 * 0.48;
+          if (p.position.y < boardTopY + 0.04) {
+            p.position.y = boardTopY + 0.04;
+            r.vy = Math.abs(r.vy) * 0.45;
+            r.vx *= 0.82;
+            r.vz *= 0.82;
+          }
+          p.rotation.x += r.rx * 0.55;
+          p.rotation.y += r.ry * 0.55;
+          p.rotation.z += r.rz * 0.55;
+          if (pulseTick % 3 === 0) spawnSparkTrail(p.position.x, p.position.y, p.position.z, NEON_PALETTE[r.playerIdx]);
+        });
+
+        // Dramatic close-up action zoom framing both attacker & tumbling coin
+        const orbitAng = captureAction.elapsed * 0.45;
+        targetCamPos = new THREE.Vector3(
+          hw.x + Math.sin(orbitAng) * 1.15,
+          boardTopY + 1.25,
+          hw.z + Math.cos(orbitAng) * 1.45
+        );
+        targetCamLook = new THREE.Vector3(hw.x, boardTopY + 0.16, hw.z);
+
+        if (captureAction.elapsed >= captureAction.duration) {
+          const doneCb = captureAction.onDone;
+          captureAction = null;
+          doneCb();
+        }
+      } else if (activeAnim) {
         const wp = activeAnim.waypoints[activeAnim.stepIdx];
         const prev = activeAnim.stepIdx === 0 ? activeAnim.fromPos : activeAnim.waypoints[activeAnim.stepIdx - 1].pos;
         const t = activeAnim.t;
         const r = prev[0] + (wp.pos[0] - prev[0]) * t;
         const c = prev[1] + (wp.pos[1] - prev[1]) * t;
         const worldPos = gridToWorld(r, c);
-        const hopY = Math.sin(t * Math.PI) * 0.38;
+        const hopY = Math.sin(t * Math.PI) * 0.42;
         const pivot = pawnGroups[activeAnim.playerIdx][activeAnim.tokenIdx];
         if (pivot) {
           pivot.visible = true;
           pivot.position.set(worldPos.x, boardTopY + hopY, worldPos.z);
-          const sq = t < 0.2 ? 1.1 : (t > 0.85 ? 1.12 : 0.92);
+          const sq = t < 0.2 ? 1.12 : (t > 0.85 ? 1.14 : 0.90);
           pivot.scale.set(sq, 1 / sq, sq);
+          // Subtle tilt in direction of hop
+          const dr = wp.pos[0] - prev[0], dc = wp.pos[1] - prev[1];
+          pivot.rotation.set(dr * 0.22 * Math.sin(t * Math.PI), 0, -dc * 0.22 * Math.sin(t * Math.PI));
           const ring = pawnRings[activeAnim.playerIdx][activeAnim.tokenIdx];
-          if (ring) ring.material.opacity = 0;
+          if (ring) {
+            ring.material.color.set(NEON_PALETTE[activeAnim.playerIdx]);
+            ring.material.opacity = 0.85;
+          }
+        }
+        // Emit neon sparks while moving!
+        if (pulseTick % 2 === 0) {
+          spawnSparkTrail(worldPos.x, boardTopY + hopY, worldPos.z, NEON_PALETTE[activeAnim.playerIdx]);
         }
         // Focus 3D camera onto the moving coin!
         const cxClamped = Math.max(-2.1, Math.min(2.1, worldPos.x));
@@ -1317,7 +1459,7 @@
         targetCamLook = new THREE.Vector3(worldPos.x, boardTopY + 0.15, worldPos.z);
       }
 
-      const camLerp = activeAnim ? 0.10 : 0.085;
+      const camLerp = captureAction ? 0.14 : (activeAnim ? 0.10 : 0.085);
       camPosCur.lerp(targetCamPos, camLerp);
       camLookCur.lerp(targetCamLook, camLerp * 1.15);
 
@@ -1347,19 +1489,19 @@
         }
       }
 
-      // 3D particles update
+      // 3D neon sparks update
       for (let i = particles3D.length - 1; i >= 0; i--) {
         const p = particles3D[i];
         p.mesh.position.x += p.vx;
         p.mesh.position.y += p.vy;
         p.mesh.position.z += p.vz;
-        p.vy -= 0.0045;
+        p.vy -= 0.0042;
         if (p.mesh.position.y < boardTopY + 0.03) {
           p.mesh.position.y = boardTopY + 0.03;
           p.vy *= -0.4;
         }
         p.life--;
-        p.mesh.scale.setScalar(Math.max(0.1, p.life / 28));
+        p.mesh.scale.setScalar(Math.max(0.08, p.life / 24));
         if (p.life <= 0) {
           scene3D.remove(p.mesh);
           p.mesh.material.dispose();
