@@ -128,6 +128,30 @@ function sendRoomUpdate(room) {
 }
 
 function leaveCurrentRoom(client) {
+  const room = client.room;
+  if (!room) return;
+
+  if (client.isSpectator && room.spectators) {
+    room.spectators.delete(client);
+    client.room = null;
+    client.isSpectator = false;
+    broadcastSpectators(room);
+    return;
+  }
+  room.clients.delete(client.seat);
+  client.room = null;
+  const humans = Array.from(room.clients.values()).filter(c => !c.isBot);
+  if (humans.length === 0) rooms.delete(room.code);
+  else {
+    if (room.hostSeat === client.seat) room.hostSeat = humans.sort((a, b) => a.seat - b.seat)[0].seat;
+    sendRoomUpdate(room);
+  }
+}
+
+function handleClientMessage(client, raw) {
+  let msg;
+  try { msg = JSON.parse(raw); } catch (_) { return; }
+
   // === PERSISTENT PARTY LOBBY HANDLERS ===
   if (msg.type === 'LOBBY_CREATE') {
     leaveLobby(client);
@@ -223,72 +247,6 @@ function leaveCurrentRoom(client) {
     return;
   }
 
-  const room = client.room;
-  if (!room) return;
-
-  // === UNIVERSAL REMATCH HANDLERS ===
-  if (msg.type === 'REMATCH_REQUEST') {
-    const humans = Array.from(room.clients.values()).filter(c => !c.isBot);
-    if (humans.length <= 1) {
-      room.rematch = null;
-      room.bombPlates = {};
-      broadcastRoom(room, { type: 'START_GAME', seats: getRoomSeats(room), teamMode: room.teamMode, rounds: room.rounds || 3, boardData: room.boardData || null, isRematch: true });
-      broadcastSpectators(room);
-      return;
-    }
-    room.rematch = {
-      requesterSeat: client.seat,
-      requesterNick: client.nick || 'PLAYER',
-      acceptedSeats: new Set([client.seat])
-    };
-    sendJSON(client, { type: 'REMATCH_WAITING', count: 1, needed: humans.length });
-    humans.forEach(h => {
-      if (h.seat !== client.seat && h.socket) {
-        sendJSON(h, { type: 'REMATCH_OFFER', requesterNick: client.nick || 'PLAYER', requesterSeat: client.seat, needed: humans.length });
-      }
-    });
-    return;
-  }
-
-  if (msg.type === 'REMATCH_RESPONSE') {
-    if (!room.rematch) return;
-    if (!msg.accept) {
-      broadcastRoom(room, { type: 'REMATCH_DECLINED', byNick: client.nick || 'PLAYER' });
-      room.rematch = null;
-      return;
-    }
-    room.rematch.acceptedSeats.add(client.seat);
-    const humans = Array.from(room.clients.values()).filter(c => !c.isBot);
-    broadcastRoom(room, { type: 'REMATCH_PROGRESS', count: room.rematch.acceptedSeats.size, needed: humans.length, byNick: client.nick || 'PLAYER' });
-    if (humans.every(h => room.rematch.acceptedSeats.has(h.seat))) {
-      room.rematch = null;
-      room.bombPlates = {};
-      broadcastRoom(room, { type: 'START_GAME', seats: getRoomSeats(room), teamMode: room.teamMode, rounds: room.rounds || 3, boardData: room.boardData || null, isRematch: true });
-      broadcastSpectators(room);
-    }
-    return;
-  }
-  if (client.isSpectator && room.spectators) {
-    room.spectators.delete(client);
-    client.room = null;
-    client.isSpectator = false;
-    broadcastSpectators(room);
-    return;
-  }
-  room.clients.delete(client.seat);
-  client.room = null;
-  const humans = Array.from(room.clients.values()).filter(c => !c.isBot);
-  if (humans.length === 0) rooms.delete(room.code);
-  else {
-    if (room.hostSeat === client.seat) room.hostSeat = humans.sort((a, b) => a.seat - b.seat)[0].seat;
-    sendRoomUpdate(room);
-  }
-}
-
-function handleClientMessage(client, raw) {
-  let msg;
-  try { msg = JSON.parse(raw); } catch (_) { return; }
-
   if (msg.type === 'CREATE') {
     leaveCurrentRoom(client);
     const code = makeRoomCode();
@@ -370,6 +328,49 @@ function handleClientMessage(client, raw) {
 
   const room = client.room;
   if (!room) return;
+
+  // === UNIVERSAL REMATCH HANDLERS ===
+  if (msg.type === 'REMATCH_REQUEST') {
+    const humans = Array.from(room.clients.values()).filter(c => !c.isBot);
+    if (humans.length <= 1) {
+      room.rematch = null;
+      room.bombPlates = {};
+      broadcastRoom(room, { type: 'START_GAME', seats: getRoomSeats(room), teamMode: room.teamMode, rounds: room.rounds || 3, boardData: room.boardData || null, isRematch: true });
+      broadcastSpectators(room);
+      return;
+    }
+    room.rematch = {
+      requesterSeat: client.seat,
+      requesterNick: client.nick || 'PLAYER',
+      acceptedSeats: new Set([client.seat])
+    };
+    sendJSON(client, { type: 'REMATCH_WAITING', count: 1, needed: humans.length });
+    humans.forEach(h => {
+      if (h.seat !== client.seat && h.socket) {
+        sendJSON(h, { type: 'REMATCH_OFFER', requesterNick: client.nick || 'PLAYER', requesterSeat: client.seat, needed: humans.length });
+      }
+    });
+    return;
+  }
+
+  if (msg.type === 'REMATCH_RESPONSE') {
+    if (!room.rematch) return;
+    if (!msg.accept) {
+      broadcastRoom(room, { type: 'REMATCH_DECLINED', byNick: client.nick || 'PLAYER' });
+      room.rematch = null;
+      return;
+    }
+    room.rematch.acceptedSeats.add(client.seat);
+    const humans = Array.from(room.clients.values()).filter(c => !c.isBot);
+    broadcastRoom(room, { type: 'REMATCH_PROGRESS', count: room.rematch.acceptedSeats.size, needed: humans.length, byNick: client.nick || 'PLAYER' });
+    if (humans.every(h => room.rematch.acceptedSeats.has(h.seat))) {
+      room.rematch = null;
+      room.bombPlates = {};
+      broadcastRoom(room, { type: 'START_GAME', seats: getRoomSeats(room), teamMode: room.teamMode, rounds: room.rounds || 3, boardData: room.boardData || null, isRematch: true });
+      broadcastSpectators(room);
+    }
+    return;
+  }
 
   if (msg.type === 'ADD_BOT') {
     if (client.seat !== room.hostSeat || room.started || room.game === 'bomb') return;
