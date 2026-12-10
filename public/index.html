@@ -211,6 +211,76 @@
       animation: blinkCur 0.65s steps(2) infinite;
     }
     @keyframes blinkCur { 0%, 100% { opacity: 1; } 50% { opacity: 0; } }
+  
+    /* === PREMIUM PARTY LOBBY UI === */
+    .lobby-shell {
+      display: flex; flex-direction: column; gap: 12px;
+    }
+    .lobby-glass {
+      background: linear-gradient(145deg, rgba(24, 18, 46, 0.86), rgba(14, 10, 28, 0.92));
+      border: 1.5px solid rgba(103, 232, 249, 0.42);
+      border-radius: 14px;
+      padding: 14px;
+      box-shadow: 0 10px 30px rgba(0,0,0,0.55), inset 0 1px 0 rgba(255,255,255,0.14);
+      backdrop-filter: blur(14px);
+    }
+    .lobby-header {
+      display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+      padding-bottom: 10px; border-bottom: 1px dashed rgba(255,255,255,0.16);
+    }
+    .lobby-code-pill {
+      display: inline-flex; align-items: center; gap: 8px;
+      padding: 6px 12px; border-radius: 999px;
+      background: rgba(255, 208, 54, 0.14); border: 1.5px solid #ffd036;
+      font-family: 'Press Start 2P', monospace; font-size: 11px; color: #ffe680;
+      cursor: pointer;
+    }
+    .lobby-members {
+      display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px;
+    }
+    .member-chip {
+      display: inline-flex; align-items: center; gap: 5px;
+      padding: 4px 10px; border-radius: 999px; font-size: 11px;
+      background: rgba(56, 189, 248, 0.14); border: 1px solid rgba(103, 232, 249, 0.45); color: #e0f2fe;
+    }
+    .member-chip.host {
+      background: rgba(255, 208, 54, 0.18); border-color: #ffd036; color: #fef08a;
+    }
+    .lobby-chat-box {
+      height: 155px; overflow-y: auto; display: flex; flex-direction: column; gap: 6px;
+      padding: 10px; border-radius: 10px; margin-top: 10px;
+      background: rgba(8, 6, 18, 0.72); border: 1px solid rgba(255,255,255,0.12);
+      font-size: 12px;
+    }
+    .chat-msg { line-height: 1.35; word-break: break-word; }
+    .chat-msg.sys { color: #a78bfa; font-style: italic; font-size: 11px; text-align: center; }
+    .chat-msg b { color: #67e8f9; }
+    .lobby-chat-input {
+      display: flex; gap: 8px; margin-top: 8px;
+    }
+    .lobby-chat-input input {
+      flex: 1; padding: 9px 11px; border-radius: 9px;
+      background: rgba(14, 10, 26, 0.85); border: 1px solid rgba(255,255,255,0.22);
+      color: #fff; font-family: inherit; font-size: 12px; outline: none;
+    }
+    .emoji-bar { display: flex; gap: 6px; margin-top: 6px; flex-wrap: wrap; }
+    .emoji-btn {
+      padding: 4px 8px; border-radius: 8px; background: rgba(255,255,255,0.08);
+      border: 1px solid rgba(255,255,255,0.16); cursor: pointer; font-size: 13px; color: #fff;
+    }
+    .lobby-games-grid {
+      display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px;
+    }
+    .lobby-game-btn {
+      display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px;
+      padding: 10px 4px; border-radius: 10px; cursor: pointer;
+      background: rgba(34, 26, 62, 0.72); border: 1px solid rgba(103, 232, 249, 0.32);
+      color: #f9f6ee; font-family: inherit; font-size: 10px; font-weight: 700; text-align: center;
+      transition: transform 0.12s, border-color 0.12s, box-shadow 0.12s;
+    }
+    .lobby-game-btn:hover { transform: translateY(-2px); border-color: #ffd036; box-shadow: 0 0 14px rgba(255,208,54,0.35); }
+    .lobby-game-btn span.ico { font-size: 20px; }
+
   </style>
 </head>
 <body>
@@ -223,7 +293,7 @@
 
     <div class="hub-tabs">
       <button class="tab-btn active" id="tabBtnGames">🎮 GAMES</button>
-      <button class="tab-btn" id="tabBtnJoin">🔗 JOIN</button>
+      <button class="tab-btn" id="tabBtnJoin">👑 LOBBY</button>
     </div>
 
     <!-- Tab 1: 3-Per-Row Game Tiles -->
@@ -307,23 +377,54 @@
       <div class="empty-msg" id="emptyMsg">No matching games found!</div>
     </div>
 
-    <!-- Tab 2: Join / Spectate Room Directly -->
+    <!-- Tab 2: Persistent Party Lobby Mode -->
     <div class="tab-pane" id="paneJoin">
-      <div class="join-card">
+      <div id="lobbyEntryCard" class="join-card lobby-glass">
+        <div style="font-family:'Press Start 2P',monospace;font-size:11px;color:#ffd036;text-align:center;margin-bottom:8px;">👑 PARTY LOBBY</div>
+        <div style="font-size:11px;color:#b5aad1;text-align:center;margin-bottom:10px;">Enter once — chat &amp; play any game together without re-entering codes!</div>
         <div class="px-field">
           <label for="inpJoinNick">YOUR NAME</label>
           <input class="px-input" id="inpJoinNick" maxlength="12" value="PLAYER" />
         </div>
+        <button class="px-btn gold" id="btnCreateLobby" style="width:100%;margin-bottom:10px;">✨ CREATE NEW LOBBY</button>
+        <div style="text-align:center;font-size:10px;color:#b5aad1;margin:4px 0;">— OR ENTER LOBBY CODE —</div>
         <div class="px-field">
-          <label for="inpJoinCode">ROOM CODE</label>
           <input class="px-input" id="inpJoinCode" maxlength="4" placeholder="ABCD" style="text-transform:uppercase; letter-spacing:4px; text-align:center;" />
         </div>
-        <div class="join-actions">
-          <button class="px-btn gold" id="btnHubJoin">🎮 JOIN</button>
-          <button class="px-btn cyan" id="btnHubSpectate">👁 SPECTATE</button>
-        </div>
-        <div class="join-status" id="joinStatus">Enter your Name &amp; 4-letter Room Code to Join or Spectate!</div>
+        <button class="px-btn cyan" id="btnEnterLobby" style="width:100%;">🚀 ENTER LOBBY</button>
+        <div class="join-status" id="joinStatus">Create or Join a Lobby once to play all 17 games!</div>
       </div>
+
+      <div id="lobbyRoomView" class="lobby-shell" style="display:none;">
+        <div class="lobby-glass">
+          <div class="lobby-header">
+            <div class="lobby-code-pill" id="lobbyCodePill" title="Tap to copy">LOBBY: <span id="lobbyCodeText">----</span> 📋</div>
+            <button class="px-btn" id="btnLeaveLobby" style="padding:6px 10px;font-size:10px;background:rgba(239,68,68,0.22);border-color:#f87171;">🚪 LEAVE</button>
+          </div>
+          <div class="lobby-members" id="lobbyMembersBox"></div>
+          <div class="lobby-chat-box" id="lobbyChatBox"></div>
+          <div class="emoji-bar" id="lobbyEmojiBar">
+            <button class="emoji-btn" data-em="🔥">🔥</button>
+            <button class="emoji-btn" data-em="😂">😂</button>
+            <button class="emoji-btn" data-em="GG!">GG!</button>
+            <button class="emoji-btn" data-em="👑">👑</button>
+            <button class="emoji-btn" data-em="🚀">🚀</button>
+          </div>
+          <div class="lobby-chat-input">
+            <input id="inpLobbyChat" maxlength="200" placeholder="Type a message..." />
+            <button class="px-btn cyan" id="btnSendLobbyChat" style="padding:8px 12px;font-size:11px;">SEND</button>
+          </div>
+        </div>
+
+        <div class="lobby-glass">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
+            <span style="font-family:'Press Start 2P',monospace;font-size:10px;color:#ffd036;">🎮 PICK GAME FOR LOBBY</span>
+            <button class="px-btn cyan" id="btnSpectateLobbyGame" style="display:none;padding:6px 10px;font-size:10px;">👁 JOIN / SPECTATE</button>
+          </div>
+          <div class="lobby-games-grid" id="lobbyGamesGrid"></div>
+        </div>
+      </div>
+
       <div class="owner-btn-wrap">
         <button class="owner-btn" id="btnOwnerModal">👑 OWNER OF THE GAME</button>
       </div>
@@ -373,40 +474,152 @@
         emptyMsg.style.display = shown === 0 ? 'block' : 'none';
       });
 
-      // Join / Spectate Room Lookup
-      function lookupAndGo(mode) {
-        const nick = document.getElementById('inpJoinNick').value.trim() || 'PLAYER';
-        const code = document.getElementById('inpJoinCode').value.trim().toUpperCase();
-        const st = document.getElementById('joinStatus');
-        if (code.length < 4) { st.textContent = 'Enter a valid 4-letter Room Code!'; return; }
+      // === PERSISTENT PARTY LOBBY CLIENT ===
+      const LOBBY_GAMES = [
+        ['ludo', '🎲', '3D LUDO'], ['snake', '🐍', 'SNAKE 3D'], ['draw', '🎨', 'DRAW & GUESS'],
+        ['redlight', '🚦', 'RED LIGHT'], ['gofish', '🐟', 'GO FISH'], ['zombie', '🧟', 'OLD ZOMBIE'],
+        ['bingo', '🎯', 'BINGO'], ['bomb', '💣', 'BOMB PASS'], ['tennis', '🏓', 'TENNIS 3D'],
+        ['carrom', '🎯', 'CARROM'], ['memory', '🃏', 'MEMORY'], ['jenga', '🧱', 'JENGA 3D'],
+        ['connect', '🔴', 'CONNECT 4'], ['snowball', '❄️', 'SNOWBALL'], ['cuppong', '🥤', 'CUP PONG'],
+        ['animalstack', '🐾', 'STACK'], ['pullrope', '🪢', 'TUG WAR']
+      ];
 
+      const lobbyGamesGrid = document.getElementById('lobbyGamesGrid');
+      LOBBY_GAMES.forEach(([slug, ico, title]) => {
+        const b = document.createElement('button');
+        b.className = 'lobby-game-btn';
+        b.innerHTML = `<span class="ico">${ico}</span><span>${title}</span>`;
+        b.addEventListener('click', () => {
+          if (lobbyWS && lobbyWS.readyState === WebSocket.OPEN) {
+            lobbyWS.send(JSON.stringify({ type: 'LOBBY_LAUNCH', game: slug }));
+          }
+        });
+        lobbyGamesGrid.appendChild(b);
+      });
+
+      let lobbyWS = null;
+      let curLobbyCode = null;
+      let curLobbyNick = 'PLAYER';
+      let curActiveGame = null;
+      let curActiveRoom = null;
+
+      function getWSUrl() {
         const proto = window.location.protocol === 'https:' ? 'wss://' : 'ws://';
-        const wsUrl = proto + window.location.host;
-        st.textContent = `Checking Room ${code}...`;
-
-        try {
-          const ws = new WebSocket(wsUrl);
-          ws.onopen = () => ws.send(JSON.stringify({ type: 'LOOKUP', code }));
-          ws.onerror = () => { st.textContent = 'Connection error. Open from your Render server URL!'; };
-          ws.onmessage = (ev) => {
-            let msg; try { msg = JSON.parse(ev.data); } catch (_) { return; }
-            if (msg.type === 'ERROR') { st.textContent = msg.message; ws.close(); return; }
-            if (msg.type === 'ROOM_INFO') {
-              ws.close();
-              if (mode === 'join' && msg.started) {
-                st.textContent = `Match already started! Tap 👁 SPECTATE to watch live.`;
-                return;
-              }
-              window.location.href = `/${msg.game}?room=${encodeURIComponent(msg.code)}&nick=${encodeURIComponent(nick)}&mode=${mode}`;
-            }
-          };
-        } catch (_) {
-          st.textContent = 'Cannot connect to WebSocket.';
-        }
+        return proto + window.location.host;
       }
 
-      document.getElementById('btnHubJoin').addEventListener('click', () => lookupAndGo('join'));
-      document.getElementById('btnHubSpectate').addEventListener('click', () => lookupAndGo('spectate'));
+      function appendChatMsg(m) {
+        const box = document.getElementById('lobbyChatBox');
+        const div = document.createElement('div');
+        div.className = 'chat-msg' + (m.sys ? ' sys' : '');
+        if (m.sys) div.textContent = m.text;
+        else div.innerHTML = `<b>${m.nick}:</b> <span></span>`, div.querySelector('span').textContent = m.text;
+        box.appendChild(div);
+        box.scrollTop = box.scrollHeight;
+      }
+
+      function connectLobby(payload) {
+        const st = document.getElementById('joinStatus');
+        st.textContent = 'Connecting to Lobby...';
+        if (lobbyWS) try { lobbyWS.close(); } catch (_) {}
+        const ws = new WebSocket(getWSUrl());
+        lobbyWS = ws;
+        ws.onopen = () => ws.send(JSON.stringify(payload));
+        ws.onerror = () => { st.textContent = 'Connection error. Open from your server URL!'; };
+        ws.onmessage = (ev) => {
+          let msg; try { msg = JSON.parse(ev.data); } catch (_) { return; }
+          if (msg.type === 'ERROR') {
+            st.textContent = msg.message;
+            document.getElementById('lobbyEntryCard').style.display = 'block';
+            document.getElementById('lobbyRoomView').style.display = 'none';
+            return;
+          }
+          if (msg.type === 'LOBBY_STATE') {
+            curLobbyCode = msg.code;
+            curActiveGame = msg.activeGame;
+            curActiveRoom = msg.activeRoomCode;
+            document.getElementById('lobbyEntryCard').style.display = 'none';
+            document.getElementById('lobbyRoomView').style.display = 'flex';
+            document.getElementById('lobbyCodeText').textContent = msg.code;
+            document.getElementById('lobbyMembersBox').innerHTML = (msg.members || []).map(m =>
+              `<span class="member-chip ${m.isHost ? 'host' : ''}">${m.isHost ? '👑' : '🟢'} ${m.nick}</span>`
+            ).join('');
+            const box = document.getElementById('lobbyChatBox');
+            box.innerHTML = '';
+            (msg.chat || []).forEach(appendChatMsg);
+            const specBtn = document.getElementById('btnSpectateLobbyGame');
+            if (curActiveGame && curActiveRoom) {
+              specBtn.style.display = 'inline-flex';
+              specBtn.textContent = `🚀 REJOIN ${curActiveGame.toUpperCase()}`;
+            } else {
+              specBtn.style.display = 'none';
+            }
+          }
+          if (msg.type === 'LOBBY_CHAT_MSG') appendChatMsg(msg.msg);
+          if (msg.type === 'LOBBY_GAME_LAUNCH') {
+            window.location.href = `/${msg.game}?room=${encodeURIComponent(msg.roomCode)}&nick=${encodeURIComponent(curLobbyNick)}&mode=join&lobby=${encodeURIComponent(msg.lobbyCode)}`;
+          }
+        };
+      }
+
+      document.getElementById('btnCreateLobby').addEventListener('click', () => {
+        curLobbyNick = document.getElementById('inpJoinNick').value.trim() || 'PLAYER';
+        connectLobby({ type: 'LOBBY_CREATE', nick: curLobbyNick });
+      });
+
+      document.getElementById('btnEnterLobby').addEventListener('click', () => {
+        curLobbyNick = document.getElementById('inpJoinNick').value.trim() || 'PLAYER';
+        const code = document.getElementById('inpJoinCode').value.trim().toUpperCase();
+        if (code.length < 4) { document.getElementById('joinStatus').textContent = 'Enter a 4-letter Lobby Code!'; return; }
+        connectLobby({ type: 'LOBBY_JOIN', code, nick: curLobbyNick });
+      });
+
+      document.getElementById('btnLeaveLobby').addEventListener('click', () => {
+        if (lobbyWS && lobbyWS.readyState === WebSocket.OPEN) lobbyWS.send(JSON.stringify({ type: 'LOBBY_LEAVE' }));
+        curLobbyCode = null;
+        document.getElementById('lobbyRoomView').style.display = 'none';
+        document.getElementById('lobbyEntryCard').style.display = 'block';
+        document.getElementById('joinStatus').textContent = 'Left lobby.';
+      });
+
+      document.getElementById('lobbyCodePill').addEventListener('click', () => {
+        if (curLobbyCode && navigator.clipboard) {
+          navigator.clipboard.writeText(curLobbyCode).catch(() => {});
+          document.getElementById('lobbyCodeText').textContent = curLobbyCode + ' ✓';
+          setTimeout(() => { document.getElementById('lobbyCodeText').textContent = curLobbyCode; }, 1200);
+        }
+      });
+
+      function sendLobbyChat(txt) {
+        const val = (txt !== undefined ? txt : document.getElementById('inpLobbyChat').value).trim();
+        if (!val || !lobbyWS || lobbyWS.readyState !== WebSocket.OPEN) return;
+        lobbyWS.send(JSON.stringify({ type: 'LOBBY_CHAT', text: val }));
+        if (txt === undefined) document.getElementById('inpLobbyChat').value = '';
+      }
+      document.getElementById('btnSendLobbyChat').addEventListener('click', () => sendLobbyChat());
+      document.getElementById('inpLobbyChat').addEventListener('keydown', (e) => { if (e.key === 'Enter') sendLobbyChat(); });
+      document.querySelectorAll('#lobbyEmojiBar .emoji-btn').forEach(b => {
+        b.addEventListener('click', () => sendLobbyChat(b.dataset.em));
+      });
+      document.getElementById('btnSpectateLobbyGame').addEventListener('click', () => {
+        if (curActiveGame && curActiveRoom && curLobbyCode) {
+          window.location.href = `/${curActiveGame}?room=${encodeURIComponent(curActiveRoom)}&nick=${encodeURIComponent(curLobbyNick)}&mode=join&lobby=${encodeURIComponent(curLobbyCode)}`;
+        }
+      });
+
+      // Auto-rejoin Lobby when returning from a game via EXIT
+      const urlParams = new URLSearchParams(window.location.search);
+      const retLobby = (urlParams.get('lobby') || '').toUpperCase().trim();
+      const retNick = (urlParams.get('nick') || '').trim();
+      if (retLobby.length >= 4) {
+        tabBtnJoin.click();
+        if (retNick) {
+          document.getElementById('inpJoinNick').value = retNick;
+          curLobbyNick = retNick;
+        }
+        document.getElementById('inpJoinCode').value = retLobby;
+        connectLobby({ type: 'LOBBY_JOIN', code: retLobby, nick: curLobbyNick, silent: true });
+      }
 
       // PWA Service Worker & Install Button
       if ('serviceWorker' in navigator) {

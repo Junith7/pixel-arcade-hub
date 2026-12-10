@@ -291,6 +291,7 @@
       box-shadow: 0 0 18px rgba(56, 189, 248, 0.14), 0 8px 24px rgba(0,0,0,0.72), inset 0 1px 1px rgba(255,255,255,0.2) !important;
     }
   </style>
+  <script src="/rematch-ui.js"></script>
 </head>
 <body>
   <div class="app-shell">
@@ -596,8 +597,8 @@
     scene3D.background = new THREE.Color('#080612');
 
     const camera3D = new THREE.PerspectiveCamera(42, 1, 0.1, 60);
-    const CLASSIC_CAM_POS = new THREE.Vector3(0, 8.9, 1.15);
-    const CLASSIC_CAM_LOOK = new THREE.Vector3(0, 0, 0.05);
+    const CLASSIC_CAM_POS = new THREE.Vector3(0, 8.65, 0.001);
+    const CLASSIC_CAM_LOOK = new THREE.Vector3(0, 0, 0);
     const camPosCur = CLASSIC_CAM_POS.clone();
     const camLookCur = CLASSIC_CAM_LOOK.clone();
     camera3D.position.copy(camPosCur);
@@ -646,6 +647,7 @@
     const particleGeo = new THREE.SphereGeometry(0.045, 8, 8);
 
     const NEON_PALETTE = ['#ff2e58', '#1aff8c', '#ffe23b', '#2ea8ff'];
+    const DEEP_PAWN_COLORS = ['#bf0f26', '#0c7a2d', '#d99600', '#114ec2'];
     let captureAction = null; // 2s Slow-Motion Action Mode + Ragdoll Tumble
 
     const PAWN_NAME_MAP = [
@@ -714,6 +716,15 @@
             boardTopY = box.max.y;
             cellSize3D = (boardMaxX - boardMinX) / 15;
           }
+          // Fit full wooden board square edge-to-edge in Classic View with zero side gaps
+          const fullBox = new THREE.Box3().setFromObject(boardRoot);
+          const fullHalf = Math.max(fullBox.max.x - fullBox.min.x, fullBox.max.z - fullBox.min.z) * 0.5;
+          if (fullHalf > 0.5) {
+            const fitY = (fullHalf / Math.tan(THREE.MathUtils.degToRad(camera3D.fov * 0.5))) * 0.99;
+            CLASSIC_CAM_POS.set(0, fitY, 0.001);
+            camPosCur.copy(CLASSIC_CAM_POS);
+            camera3D.position.copy(CLASSIC_CAM_POS);
+          }
 
           // Reparent each pawn into a clean world-space pivot with bottom-center at local (0,0,0)
           PAWN_NAME_MAP.forEach((names, seatIdx) => {
@@ -736,13 +747,14 @@
                     cloned.visible = true;
                     cloned.castShadow = true;
                     cloned.receiveShadow = true;
-                    // Point 2: Neon style coins
+                    // Deep, distinct matte-satin neon-rimmed coins (Red, Green, Yellow, Blue)
                     if (cloned.material) {
                       const nMat = cloned.material.clone();
-                      nMat.emissive = new THREE.Color(NEON_PALETTE[seatIdx]);
-                      nMat.emissiveIntensity = 0.52;
-                      if (nMat.roughness !== undefined) nMat.roughness = 0.22;
-                      if (nMat.metalness !== undefined) nMat.metalness = 0.28;
+                      nMat.color.lerp(new THREE.Color(DEEP_PAWN_COLORS[seatIdx]), 0.82);
+                      nMat.emissive = new THREE.Color(DEEP_PAWN_COLORS[seatIdx]);
+                      nMat.emissiveIntensity = 0.20;
+                      if (nMat.roughness !== undefined) nMat.roughness = 0.30;
+                      if (nMat.metalness !== undefined) nMat.metalness = 0.20;
                       cloned.material = nMat;
                     }
                     // Apply world transform of child relative to (pCenter.x, bottomY, pCenter.z)
@@ -1475,7 +1487,23 @@
       }
       camera3D.lookAt(camLookCur);
 
-      // Single 3D Dice tumble animation
+      // Single 3D Dice tumble + exact face-up landing (1..6)
+      if (!window.__DICE_FACE_QUATS) {
+        const up = new THREE.Vector3(0, 1, 0);
+        const mkQ = (nx, ny, nz) => {
+          const v = new THREE.Vector3(nx, ny, nz).normalize();
+          if (v.y < -0.999) return new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1, 0, 0), Math.PI);
+          return new THREE.Quaternion().setFromUnitVectors(v, up);
+        };
+        window.__DICE_FACE_QUATS = {
+          1: mkQ(0.395, 0, 0.919),
+          2: mkQ(-0.919, 0, 0.395),
+          3: mkQ(0, -1, 0),
+          4: mkQ(0, 1, 0),
+          5: mkQ(0.919, 0, -0.395),
+          6: mkQ(-0.395, 0, -0.919)
+        };
+      }
       if (dice1Group) {
         if (diceAnim.phase === 'TUMBLE') {
           dice1Group.position.set(dice1RestPos.x, dice1RestPos.y + Math.abs(Math.sin(pulseTick * 0.45)) * 0.45 + 0.15, dice1RestPos.z);
@@ -1483,9 +1511,9 @@
           dice1Group.rotation.y += 0.41;
           dice1Group.rotation.z += 0.22;
         } else {
-          dice1Group.position.lerp(dice1RestPos, 0.25);
-          dice1Group.rotation.x += (0 - dice1Group.rotation.x) * 0.22;
-          dice1Group.rotation.z += (0 - dice1Group.rotation.z) * 0.22;
+          dice1Group.position.lerp(dice1RestPos, 0.28);
+          const targetQ = window.__DICE_FACE_QUATS[diceAnim.displayVal || state.diceValue || 6] || window.__DICE_FACE_QUATS[6];
+          dice1Group.quaternion.slerp(targetQ, 0.26);
         }
       }
 

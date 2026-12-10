@@ -8,6 +8,53 @@ const PORT = process.env.PORT || 3000;
 const PUBLIC_DIR = path.join(__dirname, 'public');
 
 const rooms = new Map();
+const lobbies = new Map();
+
+function makeLobbyCode() {
+  const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  let code = '';
+  for (let i = 0; i < 4; i++) code += chars[Math.floor(Math.random() * chars.length)];
+  return (rooms.has(code) || lobbies.has(code)) ? makeLobbyCode() : code;
+}
+
+function broadcastLobby(lobby) {
+  if (!lobby) return;
+  const payload = {
+    type: 'LOBBY_STATE',
+    code: lobby.code,
+    hostNick: lobby.hostNick,
+    members: Array.from(lobby.members).filter(m => m.socket && !m.socket.destroyed).map(m => ({
+      nick: m.nick,
+      isHost: m === lobby.host
+    })),
+    chat: lobby.chat.slice(-50),
+    activeGame: lobby.activeGame || null,
+    activeRoomCode: lobby.activeRoomCode || null
+  };
+  const txt = JSON.stringify(payload);
+  for (const m of lobby.members) {
+    if (m.socket && !m.socket.destroyed) sendWSFrame(m.socket, txt);
+  }
+}
+
+function leaveLobby(client) {
+  const lobby = client.lobby;
+  if (!lobby) return;
+  lobby.members.delete(client);
+  client.lobby = null;
+  const alive = Array.from(lobby.members).filter(m => m.socket && !m.socket.destroyed);
+  if (alive.length === 0) {
+    lobby.host = null;
+    if (lobby.cleanupTimer) clearTimeout(lobby.cleanupTimer);
+    lobby.cleanupTimer = setTimeout(() => lobbies.delete(lobby.code), 10 * 60 * 1000);
+  } else {
+    if (lobby.host === client) {
+      lobby.host = alive[0];
+      lobby.hostNick = alive[0].nick;
+    }
+    broadcastLobby(lobby);
+  }
+}
 
 function makeRoomCode() {
   const chars = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -81,8 +128,146 @@ function sendRoomUpdate(room) {
 }
 
 function leaveCurrentRoom(client) {
+  // === PERSISTENT PARTY LOBBY HANDLERS ===
+  if (msg.type === 'LOBBY_CREATE') {
+    leaveLobby(client);
+    const nick = String(msg.nick || 'PLAYER').slice(0, 12);
+    const code = makeLobbyCode();
+    const lobby = {
+      code,
+      host: client,
+      hostNick: nick,
+      members: new Set([client]),
+      chat: [{ sys: true, text: `${nick} created the lobby!`, ts: Date.now() }],
+      activeGame: null,
+      activeRoomCode: null,
+      cleanupTimer: null
+    };
+    client.nick = nick;
+    client.lobby = lobby;
+    lobbies.set(code, lobby);
+    broadcastLobby(lobby);
+    return;
+  }
+
+  if (msg.type === 'LOBBY_JOIN') {
+    const code = String(msg.code || '').toUpperCase().trim();
+    const lobby = lobbies.get(code);
+    if (!lobby) { sendJSON(client, { type: 'ERROR', message: 'Lobby not found: ' + code }); return; }
+    leaveLobby(client);
+    if (lobby.cleanupTimer) { clearTimeout(lobby.cleanupTimer); lobby.cleanupTimer = null; }
+    const nick = String(msg.nick || 'PLAYER').slice(0, 12);
+    client.nick = nick;
+    client.lobby = lobby;
+    lobby.members.add(client);
+    if (!lobby.host || lobby.hostNick === nick) {
+      lobby.host = client;
+      lobby.hostNick = nick;
+    }
+    if (!msg.silent) {
+      lobby.chat.push({ sys: true, text: `${nick} joined the lobby!`, ts: Date.now() });
+      if (lobby.chat.length > 60) lobby.chat.shift();
+    }
+    broadcastLobby(lobby);
+    return;
+  }
+
+  if (msg.type === 'LOBBY_CHAT') {
+    const lobby = client.lobby;
+    if (!lobby) return;
+    const text = String(msg.text || '').trim().slice(0, 220);
+    if (!text) return;
+    const entry = { nick: client.nick || 'PLAYER', text, ts: Date.now() };
+    lobby.chat.push(entry);
+    if (lobby.chat.length > 60) lobby.chat.shift();
+    const txt = JSON.stringify({ type: 'LOBBY_CHAT_MSG', msg: entry });
+    for (const m of lobby.members) {
+      if (m.socket && !m.socket.destroyed) sendWSFrame(m.socket, txt);
+    }
+    return;
+  }
+
+  if (msg.type === 'LOBBY_LAUNCH') {
+    const lobby = client.lobby;
+    if (!lobby) return;
+    const validGames = ['ludo', 'snake', 'bomb', 'bingo', 'tennis', 'carrom', 'memory', 'jenga', 'connect', 'snowball', 'cuppong', 'animalstack', 'pullrope', 'zombie', 'gofish', 'redlight', 'draw'];
+    const game = validGames.includes(msg.game) ? msg.game : 'ludo';
+    const roomCode = makeRoomCode();
+    const maxPlayers = (game === 'redlight' || game === 'draw' || game === 'bingo') ? 10 : ((game === 'bomb' || game === 'memory' || game === 'jenga' || game === 'connect' || game === 'snowball' || game === 'pullrope') ? 2 : 4);
+    const newRoom = {
+      code: roomCode,
+      game,
+      maxPlayers,
+      hostSeat: 0,
+      started: false,
+      teamMode: 'solo',
+      clients: new Map(),
+      bombPlates: {},
+      lobbyCode: lobby.code,
+      lobbyHostNick: lobby.hostNick
+    };
+    rooms.set(roomCode, newRoom);
+    lobby.activeGame = game;
+    lobby.activeRoomCode = roomCode;
+    lobby.chat.push({ sys: true, text: `${client.nick} launched ${game.toUpperCase()}!`, ts: Date.now() });
+    if (lobby.chat.length > 60) lobby.chat.shift();
+    const txt = JSON.stringify({ type: 'LOBBY_GAME_LAUNCH', game, roomCode, lobbyCode: lobby.code, launcherNick: client.nick });
+    for (const m of lobby.members) {
+      if (m.socket && !m.socket.destroyed) sendWSFrame(m.socket, txt);
+    }
+    return;
+  }
+
+  if (msg.type === 'LOBBY_LEAVE') {
+    leaveLobby(client);
+    return;
+  }
+
   const room = client.room;
   if (!room) return;
+
+  // === UNIVERSAL REMATCH HANDLERS ===
+  if (msg.type === 'REMATCH_REQUEST') {
+    const humans = Array.from(room.clients.values()).filter(c => !c.isBot);
+    if (humans.length <= 1) {
+      room.rematch = null;
+      room.bombPlates = {};
+      broadcastRoom(room, { type: 'START_GAME', seats: getRoomSeats(room), teamMode: room.teamMode, rounds: room.rounds || 3, boardData: room.boardData || null, isRematch: true });
+      broadcastSpectators(room);
+      return;
+    }
+    room.rematch = {
+      requesterSeat: client.seat,
+      requesterNick: client.nick || 'PLAYER',
+      acceptedSeats: new Set([client.seat])
+    };
+    sendJSON(client, { type: 'REMATCH_WAITING', count: 1, needed: humans.length });
+    humans.forEach(h => {
+      if (h.seat !== client.seat && h.socket) {
+        sendJSON(h, { type: 'REMATCH_OFFER', requesterNick: client.nick || 'PLAYER', requesterSeat: client.seat, needed: humans.length });
+      }
+    });
+    return;
+  }
+
+  if (msg.type === 'REMATCH_RESPONSE') {
+    if (!room.rematch) return;
+    if (!msg.accept) {
+      broadcastRoom(room, { type: 'REMATCH_DECLINED', byNick: client.nick || 'PLAYER' });
+      room.rematch = null;
+      return;
+    }
+    room.rematch.acceptedSeats.add(client.seat);
+    const humans = Array.from(room.clients.values()).filter(c => !c.isBot);
+    broadcastRoom(room, { type: 'REMATCH_PROGRESS', count: room.rematch.acceptedSeats.size, needed: humans.length, byNick: client.nick || 'PLAYER' });
+    if (humans.every(h => room.rematch.acceptedSeats.has(h.seat))) {
+      room.rematch = null;
+      room.bombPlates = {};
+      broadcastRoom(room, { type: 'START_GAME', seats: getRoomSeats(room), teamMode: room.teamMode, rounds: room.rounds || 3, boardData: room.boardData || null, isRematch: true });
+      broadcastSpectators(room);
+    }
+    return;
+  }
   if (client.isSpectator && room.spectators) {
     room.spectators.delete(client);
     client.room = null;
@@ -176,6 +361,9 @@ function handleClientMessage(client, raw) {
     client.seat = seat; client.nick = String(msg.nick || 'PLAYER').slice(0, 12);
     client.isBot = false; client.room = room;
     room.clients.set(seat, client);
+    if (room.lobbyHostNick && client.nick === room.lobbyHostNick) {
+      room.hostSeat = seat;
+    }
     sendRoomUpdate(room);
     return;
   }
@@ -499,7 +687,7 @@ server.on('upgrade', (req, socket) => {
     }
   });
 
-  socket.on('close', () => leaveCurrentRoom(client));
+  socket.on('close', () => { leaveCurrentRoom(client); leaveLobby(client); });
   socket.on('error', () => leaveCurrentRoom(client));
 });
 
